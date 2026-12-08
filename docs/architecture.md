@@ -28,6 +28,7 @@ dans la voiture, passer par le site déployé.
 | `src/gps/` | `geo.ts` (vitesse GPS), `heading.ts` (cap et courbure), `geo-math.ts` (cap et distance entre deux points) |
 | `src/render/` | `gauges.ts` (compteurs), `camera.ts`, `vision.ts` (la route, image par image), `scenes.ts` (les paysages), `scenery.ts`, `landscapes.ts`, `mesh3d.ts`, `space.ts`, `traffic.ts`, `vehicles.ts`, `sprites.ts`, `paint.ts` |
 | `src/ui/` | `menus.ts`, `controls.ts`, `debug.ts`, `workshop.ts` (atelier son), `dom.ts` |
+| `src/views/` | le carrousel de vues : `carousel.ts` (liste, gestes, mémorisation), `frame.ts` (ce qu'une vue reçoit, outils de dessin), une vue par fichier (`digital.ts`, `race-hud.ts`, `f1-cockpit.ts`, `gt-cockpit.ts`) |
 
 ## Trois règles
 
@@ -52,6 +53,18 @@ en tête du fichier. Il tourne dans un AudioWorklet ; l'ancienne synthèse par t
 reste en appoint discret, et seule si le navigateur ne connaît pas les AudioWorklets.
 Ajouter `?son=ancien` à l'adresse du cockpit fait entendre l'ancienne synthèse seule, pour
 comparer.
+
+## Les vues
+
+On change de vue par un glissement horizontal (doigt ou souris), la molette horizontale, les
+flèches ← → ou les points en haut de l'écran. Dans l'ordre : aucun compteur, les compteurs,
+cockpit F1, voiture de course, numérique, HUD course. Le choix est gardé dans `localStorage`
+(`vroomView`) et posé sur `body[data-view]`, que la CSS utilise pour masquer les compteurs.
+
+Une vue est un objet `{ key, label, draw? }` (`frame.ts`). `draw` dessine chaque image sur la
+toile `#hudCanvas`, au-dessus de la route, à partir d'un `ViewFrame` calculé par `loop.ts`
+(régime, vitesse, rapport, virage…). Pour ajouter une vue : un fichier dans `src/views/`, puis
+une ligne dans `VIEWS` (`carousel.ts`).
 
 ## Typage
 

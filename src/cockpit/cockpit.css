@@ -28,6 +28,9 @@ html,body{
   overflow-x:hidden;
 }
 #visionCanvas{ position:fixed; inset:0; width:100vw; height:100vh; z-index:0; display:block; }
+/* surimpression des vues du carrousel (habitacles, affichages tête haute), au-dessus de la
+   route et sous les commandes ; elle ne capte aucun geste */
+#hudCanvas{ position:fixed; inset:0; width:100vw; height:100vh; z-index:0; display:block; pointer-events:none; }
 /* le bandeau du haut est réduit au minimum : chaque pixel repris dessus est un pixel de
    route visible, l'horizon se trouvant précisément derrière lui */
 /* la marge basse laisse passer le bouton de menu flottant sans qu'il recouvre les chiffres */
@@ -108,15 +111,10 @@ html,body{
 /* moteur coupé : la pédale ne peut rien faire, elle le montre au lieu de rester inerte */
 .rev-pedal.idle-off{ opacity:0.4; }
 
-#gaugeToggle{ top:10px; left:10px; opacity:0.55; padding:8px; }
-#gaugeToggle.off{ opacity:1; border-color:var(--amber-dim); color:var(--amber); background:rgba(255,140,60,0.16); }
 /* Oeil barré ou non : l'icône suit la classe .off du bouton. Ni l'attribut `hidden` ni la
    propriété `.hidden` ne conviennent ici — la propriété n'existe que sur les éléments HTML,
    donc `svg.hidden = true` ne posait qu'une propriété JS sans effet, et les deux yeux
    restaient affichés côte à côte. */
-#gaugeToggle .eye-off{ display:none; }
-#gaugeToggle.off .eye-on{ display:none; }
-#gaugeToggle.off .eye-off{ display:block; }
 
 /* Moteur et paysage sont deux choix distincts : deux boutons côte à côte plutôt qu'un menu
    unique, pour que ce soit lisible d'un coup d'œil comme deux réglages différents. Chacun
@@ -233,8 +231,6 @@ html,body{
 /* le cockpit prend toute la hauteur restante et se cale en bas : sans barre d'en-tête,
    c'est lui qui tient les compteurs au ras du bord inférieur, la route occupant le reste */
 .cockpit{ display:flex; flex-direction:column; justify-content:flex-end; gap:10px; flex:1; min-height:170px; }
-/* on cache le tableau de bord entier : la route, elle, occupe déjà tout l'écran derrière */
-body.gauges-hidden .cockpit{ display:none; }
 .gauges{ display:flex; justify-content:center; align-items:flex-end; gap:10px; }
 /* `flex:1 1 0` + `min-width:0` : sur un écran étroit les compteurs rétrécissent d'eux-mêmes
    au lieu de déborder de part et d'autre de la page. */
@@ -578,3 +574,39 @@ footer a{ color:var(--muted); text-decoration:underline; }
   .phys-btn .lbl{ font-size:8px; }
   .gauge-stack{ gap:10px; }
 }
+
+/* --- carrousel des vues ------------------------------------------------------------------
+   Hors vue « Compteurs », les deux cadrans et la bande de chiffres s'effacent : c'est la vue
+   qui affiche ce qu'il faut. Les boutons (démarreur, nitro, effets) restent accessibles, en
+   colonne contre le bord droit, à mi-hauteur, pour ne pas couvrir le volant. */
+body:not([data-view="compteurs"]) canvas.gauge,
+body:not([data-view="compteurs"]) .readout-strip,
+body:not([data-view="compteurs"]) footer{ display:none; }
+body:not([data-view="compteurs"]) .gauge-stack{
+  position:fixed; z-index:20; right:10px; top:50%; transform:translateY(-50%);
+  grid-template-columns:auto; gap:8px; opacity:.85;
+}
+body:not([data-view="compteurs"]) .gauge-stack #powerBtn,
+body:not([data-view="compteurs"]) .gauge-stack #nitroBtn{ grid-column:auto; }
+body:not([data-view="compteurs"]) #powerBtn{ width:54px; height:54px; }
+
+.view-pager{
+  position:fixed; z-index:25; top:10px; left:50%; transform:translateX(-50%);
+  display:flex; flex-direction:column; align-items:center; gap:5px;
+  padding:7px 12px 6px; border-radius:12px;
+  background:rgba(12,14,18,0.38); backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px);
+  border:1px solid rgba(255,255,255,0.08);
+  opacity:.45; transition:opacity .35s ease;
+}
+.view-pager.show, .view-pager:hover{ opacity:1; }
+.view-pager .dots{ display:flex; gap:9px; }
+.view-pager .dots button{
+  width:8px; height:8px; padding:0; border-radius:50%; border:none; cursor:pointer;
+  background:rgba(255,255,255,.28);
+}
+.view-pager .dots button.on{ background:var(--amber); box-shadow:0 0 6px rgba(255,140,60,.7); }
+.view-pager .view-name{
+  font-size:9px; letter-spacing:1.6px; text-transform:uppercase; font-weight:700; color:var(--muted);
+  max-height:0; overflow:hidden; transition:max-height .3s ease;
+}
+.view-pager.show .view-name, .view-pager:hover .view-name{ max-height:14px; color:var(--text); }

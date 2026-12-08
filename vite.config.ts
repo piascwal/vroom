@@ -18,7 +18,6 @@ export default defineConfig({
       input: {
         index: resolve(import.meta.dirname, 'index.html'),
         cockpit: resolve(import.meta.dirname, 'moteur-sim.html'),
-        hud: resolve(import.meta.dirname, 'prototypes/hud-forza.html'),
       },
     },
   },
