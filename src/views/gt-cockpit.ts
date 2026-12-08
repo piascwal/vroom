@@ -91,6 +91,7 @@ function dash(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 export const gtCockpitView: CockpitView = {
   key: 'gt',
   label: 'Voiture de course',
+  scene3d: 'gt',
   draw(ctx, w, h, f) {
     const portrait = h > w;
     const unit = portrait ? w / 390 : w / 1600;

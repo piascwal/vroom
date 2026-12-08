@@ -66,6 +66,15 @@ toile `#hudCanvas`, au-dessus de la route, à partir d'un `ViewFrame` calculé p
 (régime, vitesse, rapport, virage…). Pour ajouter une vue : un fichier dans `src/views/`, puis
 une ligne dans `VIEWS` (`carousel.ts`).
 
+Les deux habitacles (F1, voiture de course) sont en vraie 3D : `src/views/cockpit3d/`, avec
+three.js, chargé à la demande la première fois qu'on passe sur l'une de ces vues (`scene3d`
+dans la vue). La scène WebGL est transparente et posée sur la route 2D. Œil du pilote à
+l'origine, route vers -z, en mètres : `f1.ts` et `gt.ts` construisent la géométrie,
+`textures.ts` fabrique les matières (carbone, alcantara, cuir, caoutchouc, pneus) sur des
+toiles, sans aucune image à télécharger, `screen.ts` dessine les écrans du volant et du
+tableau, `index.ts` règle la lumière et les reflets d'après les couleurs du paysage. Sans
+WebGL, la vue retombe sur son dessin 2D (`f1-cockpit.ts`, `gt-cockpit.ts`).
+
 ## Typage
 
 Les modules repris tels quels du mono-fichier commencent par `// @ts-nocheck` ; ils sont typés

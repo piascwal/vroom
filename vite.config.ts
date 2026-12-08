@@ -14,6 +14,8 @@ export default defineConfig({
     // Le minifieur CSS réécrit certaines couleurs et ombres : les boutons ne sont plus tout à
     // fait identiques à ceux du mono-fichier d'origine. 4 ko de gzip en plus, on s'en passe.
     cssMinify: false,
+    // three.js (habitacles 3D) part dans un morceau à part, chargé à la demande
+    chunkSizeWarningLimit: 700,
     rolldownOptions: {
       input: {
         index: resolve(import.meta.dirname, 'index.html'),

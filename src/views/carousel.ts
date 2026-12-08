@@ -25,6 +25,21 @@ let cssW = 0, cssH = 0;
 let pager: HTMLElement;
 let pagerTimer = 0;
 
+// habitacles 3D : module chargé à la demande, toile WebGL à part
+type Cockpit3D = typeof import('./cockpit3d');
+let canvas3d: HTMLCanvasElement;
+let c3d: Cockpit3D | null = null;
+let c3dState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
+
+function load3d() {
+  if (c3dState !== 'idle') return;
+  c3dState = 'loading';
+  import('./cockpit3d').then((mod) => {
+    try { mod.init(canvas3d); c3d = mod; c3dState = 'ready'; }
+    catch (e) { console.warn('Habitacle 3D indisponible, dessin 2D à la place :', e); c3dState = 'failed'; }
+  }).catch((e) => { console.warn('Habitacle 3D non chargé :', e); c3dState = 'failed'; });
+}
+
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   cssW = window.innerWidth; cssH = window.innerHeight;
@@ -38,6 +53,8 @@ function apply(showPager: boolean) {
   pager.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === index));
   (pager.querySelector('.view-name') as HTMLElement).textContent = v.label;
   if (!v.draw) ctx.clearRect(0, 0, cssW, cssH);
+  canvas3d.hidden = !v.scene3d;
+  if (v.scene3d) load3d();
   try { localStorage.setItem(STORE, v.key); } catch (e) {}
   if (showPager) {
     pager.classList.add('show');
@@ -95,6 +112,10 @@ export function initViews() {
   canvas = byId<HTMLCanvasElement>('hudCanvas');
   ctx = canvas.getContext('2d')!;
   pager = byId('viewPager');
+  canvas3d = document.createElement('canvas');
+  canvas3d.id = 'cockpit3d';
+  canvas3d.hidden = true;
+  canvas.after(canvas3d);
   VIEWS.forEach((v, i) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -122,5 +143,9 @@ export function drawView(f: ViewFrame) {
   const v = VIEWS[index];
   if (!v.draw || !ctx) return;
   ctx.clearRect(0, 0, cssW, cssH);
+  if (v.scene3d && c3d && c3dState === 'ready') {
+    try { c3d.render(v.scene3d, f, cssW, cssH); return; }
+    catch (e) { console.warn('Habitacle 3D en échec, dessin 2D à la place :', e); c3dState = 'failed'; canvas3d.hidden = true; }
+  }
   v.draw(ctx, cssW, cssH, f);
 }

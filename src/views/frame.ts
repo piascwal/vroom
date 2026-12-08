@@ -29,6 +29,8 @@ export interface CockpitView {
   label: string;
   /** dessin par image sur la toile de surimpression ; absent pour les vues faites en HTML */
   draw?(ctx: CanvasRenderingContext2D, w: number, h: number, f: ViewFrame): void;
+  /** habitacle en 3D (WebGL) ; `draw` reste le dessin de secours sans WebGL */
+  scene3d?: 'f1' | 'gt';
 }
 
 // --- petits outils de dessin communs ----------------------------------------------------

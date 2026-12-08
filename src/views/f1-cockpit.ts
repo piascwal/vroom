@@ -165,6 +165,7 @@ function wheel(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number,
 export const f1CockpitView: CockpitView = {
   key: 'f1',
   label: 'Cockpit F1',
+  scene3d: 'f1',
   draw(ctx, w, h, f) {
     const portrait = h > w;
     const unit = portrait ? w / 390 : w / 1600;

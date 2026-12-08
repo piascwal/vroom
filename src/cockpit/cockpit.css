@@ -30,7 +30,8 @@ html,body{
 #visionCanvas{ position:fixed; inset:0; width:100vw; height:100vh; z-index:0; display:block; }
 /* surimpression des vues du carrousel (habitacles, affichages tête haute), au-dessus de la
    route et sous les commandes ; elle ne capte aucun geste */
-#hudCanvas{ position:fixed; inset:0; width:100vw; height:100vh; z-index:0; display:block; pointer-events:none; }
+#hudCanvas, #cockpit3d{ position:fixed; inset:0; width:100vw; height:100vh; z-index:0; display:block; pointer-events:none; }
+#cockpit3d[hidden]{ display:none; }
 /* le bandeau du haut est réduit au minimum : chaque pixel repris dessus est un pixel de
    route visible, l'horizon se trouvant précisément derrière lui */
 /* la marge basse laisse passer le bouton de menu flottant sans qu'il recouvre les chiffres */
