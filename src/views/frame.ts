@@ -31,6 +31,8 @@ export interface CockpitView {
   draw?(ctx: CanvasRenderingContext2D, w: number, h: number, f: ViewFrame): void;
   /** habitacle en 3D (WebGL) ; `draw` reste le dessin de secours sans WebGL */
   scene3d?: 'f1' | 'gt';
+  /** hauteur de l'œil au-dessus de la route pour cette vue, en mètres (1,8 par défaut) */
+  eyeHeight?: number;
 }
 
 // --- petits outils de dessin communs ----------------------------------------------------

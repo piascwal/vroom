@@ -92,6 +92,7 @@ export const gtCockpitView: CockpitView = {
   key: 'gt',
   label: 'Voiture de course',
   scene3d: 'gt',
+  eyeHeight: 1.05,
   draw(ctx, w, h, f) {
     const portrait = h > w;
     const unit = portrait ? w / 390 : w / 1600;

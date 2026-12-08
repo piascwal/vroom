@@ -63,6 +63,11 @@ export const sceneState = {
 /** Hauteur d'horizon — src/render/camera.ts (une scène peut la descendre) */
 export const cameraState = {
   horizonFrac: 0.28, // = HORIZON, posé à nouveau par selectScene
+  /** hauteur de l'œil au-dessus de la route, en mètres : 1,8 par défaut, plus bas dans les
+   *  habitacles (une monoplace a l'œil à 70 cm du sol) */
+  eyeHeight: 1.8,
+  /** vue d'habitacle : champ plus large, comme une caméra embarquée */
+  cockpit: false,
 };
 
 /** Caches de rendu, invalidés au changement de scène */

@@ -205,7 +205,7 @@ export function buildGT(m: Materials): CockpitModel {
   // volant
   const wheel = steeringWheel(m);
   const tilt = new THREE.Group();
-  tilt.position.set(0, -0.415, -0.43);
+  tilt.position.set(0, -0.37, -0.43);
   tilt.rotation.x = -0.38;
   tilt.add(wheel.group);
   root.add(tilt);
