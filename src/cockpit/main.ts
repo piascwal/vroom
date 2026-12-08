@@ -25,3 +25,7 @@ initMenus();
 initWorkshop();
 initControls();
 startLoop();
+
+// Signale au garde-fou de moteur-sim.html que le code a bien démarré.
+document.documentElement.dataset.boot = 'ok';
+document.getElementById('bootError')?.setAttribute('hidden', '');

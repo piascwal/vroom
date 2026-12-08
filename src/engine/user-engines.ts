@@ -40,7 +40,6 @@ export function sanitizeEngine(raw){
     turbo: !!raw.turbo,
     growl: clamp(numOr(raw.growl, 0), 0, 1),
     mechanical: clamp(numOr(raw.mechanical, 0), 0, 1),
-    funkyWah: !!raw.funkyWah,
     rumble: clamp(numOr(raw.rumble, 0), 0, 1),
     pipeHz: clamp(numOr(raw.pipeHz, 100), 55, 190),
     popLength: clamp(numOr(raw.popLength, 1), 0.3, 2.5),

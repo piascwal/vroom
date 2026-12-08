@@ -24,7 +24,7 @@ dans la voiture, passer par le site déployé.
 |---|---|
 | `src/cockpit/` | `main.ts` (point d'entrée), `loop.ts` (boucle principale), `state.ts` et `drive-state.ts` (état partagé), `disclaimer.ts`, `cockpit.css` |
 | `src/engine/` | `profiles.ts` (les moteurs), `gearbox.ts` (rapports, régime ⇄ vitesse), `transmission.ts` (pas de physique), `user-engines.ts` (moteurs enregistrés) |
-| `src/audio/` | `synth.ts` (graphe Web Audio, mise à jour par image), `engine-wave.ts` (table d'onde du moteur, calcul pur), `fx.ts` (pétarades, démarreur, nitro, tonnerre, tampons de bruit) |
+| `src/audio/` | `synth.ts` (graphe Web Audio, mise à jour par image), `engine-dsp.ts` (le moteur synthétisé combustion par combustion, calcul pur), `engine-processor.ts` (l'AudioWorklet qui le fait tourner), `engine-wave.ts` (ancienne table d'onde, gardée en appoint), `fx.ts` (pétarades, démarreur, nitro, tonnerre, tampons de bruit) |
 | `src/gps/` | `geo.ts` (vitesse GPS), `heading.ts` (cap et courbure), `geo-math.ts` (cap et distance entre deux points) |
 | `src/render/` | `gauges.ts` (compteurs), `camera.ts`, `vision.ts` (la route, image par image), `scenes.ts` (les paysages), `scenery.ts`, `landscapes.ts`, `mesh3d.ts`, `space.ts`, `traffic.ts`, `vehicles.ts`, `sprites.ts`, `paint.ts` |
 | `src/ui/` | `menus.ts`, `controls.ts`, `debug.ts`, `workshop.ts` (atelier son), `dom.ts` |
@@ -39,14 +39,26 @@ dans la voiture, passer par le site déployé.
    `drive-state.ts` pour la conduite), jamais dans une variable exportée : un import ES est en
    lecture seule. Une variable lue ailleurs mais écrite par son seul module peut rester un
    `export let`.
-3. **Les calculs purs sont séparés de Web Audio et du DOM** (`engine-wave.ts`, `gearbox.ts`,
-   `geo-math.ts`) pour être testables sans navigateur.
+3. **Les calculs purs sont séparés de Web Audio et du DOM** (`engine-dsp.ts`, `engine-wave.ts`,
+   `gearbox.ts`, `geo-math.ts`) pour être testables sans navigateur.
+
+## Le son du moteur
+
+`engine-dsp.ts` produit chaque combustion comme un événement : une bouffée de gaz dont la
+force et l'instant varient d'un cycle à l'autre, au calendrier d'allumage réel, envoyée dans
+le collecteur de son banc puis dans une ligne d'échappement modélisée par guides d'onde
+(lignes à retard rebouclées accordées sur la longueur des tubes). Les références sont citées
+en tête du fichier. Il tourne dans un AudioWorklet ; l'ancienne synthèse par tables d'onde
+reste en appoint discret, et seule si le navigateur ne connaît pas les AudioWorklets.
+Ajouter `?son=ancien` à l'adresse du cockpit fait entendre l'ancienne synthèse seule, pour
+comparer.
 
 ## Typage
 
 Les modules repris tels quels du mono-fichier commencent par `// @ts-nocheck` ; ils sont typés
 un par un, au fil des chantiers qui les touchent. Déjà typés : `state.ts`, `drive-state.ts`,
-`main.ts`, `profiles.ts`, `gearbox.ts`, `transmission.ts`, `engine-wave.ts`, `geo.ts`,
+`main.ts`, `profiles.ts`, `gearbox.ts`, `transmission.ts`, `engine-dsp.ts`, `engine-processor.ts`,
+`engine-wave.ts`, `geo.ts`,
 `geo-math.ts`, `heading.ts`, `gauges.ts`, `debug.ts`, `dom.ts`.
 
 ## Tests

@@ -541,6 +541,9 @@ footer a{ color:var(--muted); text-decoration:underline; }
   font-size:14px; letter-spacing:0.5px;
 }
 .disclaimer-btn:disabled{ background:#2a2e34; color:var(--muted); cursor:not-allowed; }
+.boot-error{ margin:14px 0 0; font-size:12.5px; line-height:1.5; color:#ffb08a; }
+.boot-error a{ color:#ff9d5c; }
+.boot-error[hidden]{ display:none; }
 .cgu-text{ font-size:12.5px; color:var(--muted); line-height:1.6; margin-bottom:16px; }
 .cgu-text p{ margin:0 0 12px; }
 .cgu-text strong{ color:var(--text); }

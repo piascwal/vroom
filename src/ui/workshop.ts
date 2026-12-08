@@ -42,7 +42,6 @@ const sdSteady = {
 const sdGearCount = document.getElementById('sdGearCount');
 const sdGearList = document.getElementById('sdGearList');
 const sdTurbo = document.getElementById('sdTurbo');
-const sdFunky = document.getElementById('sdFunky');
 const sdHarmonicsContainer = document.getElementById('sdHarmonics');
 const soundDesignPanel = document.getElementById('soundDesignPanel');
 const sdExportBtn = document.getElementById('sdExportBtn');
@@ -145,7 +144,6 @@ function syncSoundDesignControls(){
   sdGearCount.value = p.gearRatios.length;
   renderGearList();
   sdTurbo.checked = !!p.turbo;
-  sdFunky.checked = !!p.funkyWah;
   Array.from(sdHarmonicsContainer.querySelectorAll('input')).forEach(cb => {
     cb.checked = p.harmonics.includes(parseFloat(cb.dataset.h));
   });
@@ -195,7 +193,7 @@ function applySoundDesignBase(key){
     cylinders: src.cylinders, idleRPM: src.idleRPM, maxRPM: src.maxRPM, redline: src.redline,
     harmonics: src.harmonics.slice(),
     roughness: src.roughness, brightness: src.brightness, crackle: src.crackle,
-    turbo: !!src.turbo, growl: src.growl || 0, mechanical: src.mechanical || 0, funkyWah: !!src.funkyWah,
+    turbo: !!src.turbo, growl: src.growl || 0, mechanical: src.mechanical || 0,
     rumble: src.rumble != null ? src.rumble : 0,
     pipeHz: src.pipeHz, popLength: src.popLength,
     limiterCutMs: src.limiterCutMs, antilagWeight: src.antilagWeight,
@@ -234,7 +232,6 @@ function onSoundDesignChange(needsRebuild){
   drive.STEADY_LEVEL = parseFloat(sdSteady.level.value);
   p.mechanical = parseFloat(sdControls.mechanical.value);
   p.turbo = sdTurbo.checked;
-  p.funkyWah = sdFunky.checked;
   p.harmonics = HARMONIC_OPTIONS.filter(h => sdHarmonicsContainer.querySelector(`input[data-h="${h}"]`).checked);
   if(p.harmonics.length === 0) p.harmonics = [1];
   p.shiftUpFrac = parseFloat(sdControls.shiftUpFrac.value);
@@ -341,7 +338,6 @@ export function initWorkshop(){
     el.addEventListener('input', () => onSoundDesignChange(false));
   });
   sdTurbo.addEventListener('change', () => onSoundDesignChange(false));
-  sdFunky.addEventListener('change', () => onSoundDesignChange(false));
   sdGearCount.addEventListener('input', () => setGearCount(parseInt(sdGearCount.value, 10)));
 
   syncSoundDesignControls();
@@ -360,7 +356,6 @@ export function initWorkshop(){
     if(p.antilagWeight != null && p.antilagWeight !== 1.8) extras.push(`antilagWeight:${p.antilagWeight}`);
     if(p.growl) extras.push(`growl:${p.growl}`);
     if(p.mechanical) extras.push(`mechanical:${p.mechanical}`);
-    if(p.funkyWah) extras.push('funkyWah:true');
     if((p.shiftUpFrac ?? SHIFT_UP_FRAC_DEFAULT) !== SHIFT_UP_FRAC_DEFAULT) extras.push(`shiftUpFrac:${p.shiftUpFrac}`);
     if((p.shiftDownCoastFrac ?? SHIFT_DOWN_COAST_DEFAULT) !== SHIFT_DOWN_COAST_DEFAULT) extras.push(`shiftDownCoastFrac:${p.shiftDownCoastFrac}`);
     if((p.shiftDownBrakeFrac ?? SHIFT_DOWN_BRAKE_DEFAULT) !== SHIFT_DOWN_BRAKE_DEFAULT) extras.push(`shiftDownBrakeFrac:${p.shiftDownBrakeFrac}`);

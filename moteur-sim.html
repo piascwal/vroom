@@ -59,8 +59,18 @@
       <span>J'ai lu et j'accepte les <a href="#" id="openCgu">conditions d'utilisation</a></span>
     </label>
     <button class="disclaimer-btn" id="acceptBtn" disabled>Commencer</button>
+    <p class="boot-error" id="bootError" hidden>Le simulateur n'a pas pu démarrer : son code ne s'est pas chargé.
+      Si ce site est publié par GitHub Pages, la source doit être « GitHub Actions » (Settings › Pages),
+      sinon ce sont les fichiers sources non compilés qui sont servis.</p>
   </div>
 </div>
+<script>
+  // Garde-fou : si le module principal ne démarre pas (fichiers non compilés servis tels quels,
+  // navigateur trop ancien…), le bouton « Commencer » resterait grisé sans explication.
+  setTimeout(function () {
+    if (document.documentElement.dataset.boot !== 'ok') document.getElementById('bootError').hidden = false;
+  }, 6000);
+</script>
 
 <div class="cgu-overlay hide" id="cguOverlay">
   <div class="cgu-box">
@@ -165,7 +175,6 @@
       <div class="sd-slider"><label>Zone rouge <span id="sdRedlineVal"></span></label><input type="range" id="sdRedline" min="2000" max="10000" step="50"></div>
       <div class="sd-switches">
         <label class="sd-switch"><input type="checkbox" id="sdTurbo"><span class="txt">Turbo</span><span class="rock"></span></label>
-        <label class="sd-switch"><input type="checkbox" id="sdFunky"><span class="txt">Wah funky</span><span class="rock"></span></label>
       </div>
     </div>
 

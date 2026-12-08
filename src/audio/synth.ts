@@ -3,6 +3,7 @@ import { fxState, sceneState, synthState } from '../cockpit/state';
 import { ENGINES, bodyResonances } from '../engine/profiles';
 import { JITTER_HOLD, buildBrownBuffer, buildCabinImpulse, buildJitterBuffer, buildNoiseBuffer, buildPopBank, makePan } from './fx';
 import { buildEngineWave } from './engine-wave';
+import engineProcessorUrl from './engine-processor.ts?worker&url';
 import { SCENES } from '../render/scenes';
 
 // ---------------------------------------------------------------------
@@ -18,7 +19,6 @@ let lowpass = null;
 export let currentProfileKey = 'mecanique';
 export let fxGain = null;        // canal dédié pétarade/whoosh, non écrasé par le volume moteur
 let growlLFO = null, growlDepth = null; // "grogne" : modulation grave irrégulière au ralenti
-let wahLFO = null, wahDepth = null;     // "funky" : balayage rythmique du filtre
 let pulseLFO = null, pulseDepth = null; // "mécanique" : cliquetis de distribution, une bouffée de bruit par combustion
 let engineSum = null;
 export let engineBodyGain = null; // bus interne moteur, avant les résonances de caisse
@@ -37,7 +37,13 @@ let jitterSrc = null, jitterAmp = null, jitterPitch = null, engineJitter = null;
 let roadFilter = null, roadGain = null, windFilters = [], windGain = null;       // roulement et vent
 let rainGain = null;                            // pluie de la scène d'orage
 let turboOsc = null, turboGain = null, turboHissFilter = null, turboHissGain = null; // sifflement du turbo
-let turboBoost = 0;       // pression de suralimentation 0..1, avec son temps de réponse
+let turboBoost = 0;
+// Moteur synthétisé combustion par combustion (./engine-dsp.ts), dans un AudioWorklet. Tant
+// qu'il n'est pas chargé (ou si le navigateur ne connaît pas les AudioWorklets), les tables
+// d'onde de l'ancienne synthèse jouent seules ; ensuite elles ne restent qu'en appoint.
+let engineNode = null, engineCoreGain = null;
+const CORE_LEVEL = 0.9;       // niveau du moteur synthétisé, calé à l'oreille sur l'ancien
+const LEGACY_BLEND = 0.22;    // part restante des tables d'onde une fois le nouveau moteur chargé       // pression de suralimentation 0..1, avec son temps de réponse
 let windGust = 0, windGustTarget = 0, windGustTimer = 0;
 try{ synthState.ambienceOn = localStorage.getItem('vroomAmbience') !== '0'; }catch(e){}
 
@@ -137,16 +143,6 @@ export function initAudio(){
   growlLFO.connect(growlDepth);
   growlDepth.connect(master.gain);
   growlLFO.start();
-
-  // LFO "wah" (mode funky) : balayage rythmique du filtre principal
-  wahLFO = actx.createOscillator();
-  wahLFO.type = 'sine';
-  wahLFO.frequency.value = 3.2;
-  wahDepth = actx.createGain();
-  wahDepth.gain.value = 0;
-  wahLFO.connect(wahDepth);
-  wahDepth.connect(lowpass.frequency);
-  wahLFO.start();
 
   // bus interne moteur : tout le moteur passe par ici avant le filtre principal.
   // Entre les deux, un jeu de résonances fixes (en Hz absolus, pas en multiples du régime)
@@ -314,6 +310,19 @@ export function initAudio(){
   combFeedback.connect(combDelay);
   combDelay.connect(engineSum);
 
+  // ?son=ancien dans l'adresse : l'ancienne synthèse seule, pour comparer
+  const legacySound = new URLSearchParams(location.search).get('son') === 'ancien';
+  if(!legacySound && actx.audioWorklet && typeof AudioWorkletNode !== 'undefined'){
+    actx.audioWorklet.addModule(engineProcessorUrl).then(() => {
+      engineNode = new AudioWorkletNode(actx, 'vroom-engine', { numberOfInputs: 0, outputChannelCount: [2] });
+      engineCoreGain = actx.createGain();
+      engineCoreGain.gain.value = 0;
+      engineNode.connect(engineCoreGain);
+      engineCoreGain.connect(engineSum);
+      engineNode.port.postMessage({ profile: ENGINES[currentProfileKey] });
+    }).catch(e => console.warn('moteur synthétisé indisponible, tables d\'onde seules', e));
+  }
+
   // LFO "mécanique" : cliquetis de distribution, une bouffée de bruit par combustion.
   // Il ne module plus le corps du moteur : depuis que celui-ci est un vrai train
   // d'impulsions, la pulsation est déjà dans la forme d'onde, la doubler ici la brouillait.
@@ -343,6 +352,7 @@ export function setEngineProfile(key){
   if(!actx) return;
   clearOscBank();
   const profile = ENGINES[key];
+  if(engineNode) engineNode.port.postMessage({ profile });
 
   // le tube d'échappement est accordé sur la cylindrée : plus le moteur est gros, plus la
   // ligne est longue et grave. C'est ce qui fait qu'une pétarade de V8 et une pétarade de
@@ -415,12 +425,20 @@ export function updateAudio(rpm, throttle, running, profile, cruiseFade){
     jitterSrc.playbackRate.setTargetAtTime(Math.min(4, firingFreq * JITTER_HOLD / actx.sampleRate), now, 0.05);
     const rough = profile.roughness || 0;
     const unsteady = (1 - rpmRatio * 0.75) * (1 - throttle * 0.45);
-    jitterAmp.gain.setTargetAtTime(running ? (0.07 + rough * 0.30) * unsteady : 0, now, 0.08);
+    // le moteur synthétisé tire déjà ses propres écarts, combustion par combustion
+    const jit = engineNode ? 0.35 : 1;
+    jitterAmp.gain.setTargetAtTime(running ? (0.07 + rough * 0.30) * unsteady * jit : 0, now, 0.08);
     jitterPitch.gain.setTargetAtTime(running ? (5 + rough * 22) * unsteady : 0, now, 0.08);   // en cents
+  }
+  const blend = engineNode ? LEGACY_BLEND : 1;
+  if(engineNode){
+    engineNode.parameters.get('rpm').setTargetAtTime(running ? rpm : 0, now, 0.02);
+    engineNode.parameters.get('load').setTargetAtTime(load, now, 0.04);
+    engineCoreGain.gain.setTargetAtTime(running ? CORE_LEVEL : 0, now, 0.05);
   }
   oscBank.forEach(o => {
     o.osc.frequency.setTargetAtTime(cycleFreq, now, 0.035);
-    const amp = (o.sharp ? load : 1 - load * 0.8) * 0.5;
+    const amp = (o.sharp ? load : 1 - load * 0.8) * 0.5 * blend;
     o.gain.gain.setTargetAtTime(running ? amp : 0, now, 0.05);
   });
 
@@ -456,7 +474,7 @@ export function updateAudio(rpm, throttle, running, profile, cruiseFade){
   // selon la rugosité du profil moteur (plus texturé/buzzy pour les mécaniques rugueuses)
   combDelay.delayTime.setTargetAtTime(1 / firingFreq, now, 0.02);
   const combAmt = running ? (0.05 + profile.roughness * 0.22) * (0.3 + throttle * 0.4 + rpmRatio * 0.3) * fade * fade : 0;
-  combGainIn.gain.setTargetAtTime(combAmt, now, 0.06);
+  combGainIn.gain.setTargetAtTime(combAmt * (engineNode ? 0.4 : 1), now, 0.06);
 
   const targetMaster = running ? (0.26 + rpmRatio * 0.34) * fade : 0;
   master.gain.setTargetAtTime(targetMaster, now, 0.06);
@@ -466,10 +484,6 @@ export function updateAudio(rpm, throttle, running, profile, cruiseFade){
     // grondement naturel du moteur : fort au ralenti, s'efface avec le régime
     const growlAmt = (profile.growl || 0) * (1 - Math.min(1, rpmRatio * 1.3)) * targetMaster;
     growlDepth.gain.setTargetAtTime(running ? growlAmt * 0.35 : 0, now, 0.05);
-  }
-  if(wahDepth){
-    const wahAmt = profile.funkyWah ? 900 + rpmRatio * 500 : 0;
-    wahDepth.gain.setTargetAtTime(running ? wahAmt : 0, now, 0.05);
   }
   if(pulseLFO && pulseDepth){
     pulseLFO.frequency.setTargetAtTime(firingFreq, now, 0.02);
