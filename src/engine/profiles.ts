@@ -22,8 +22,6 @@ export interface EngineProfile {
   mechanical?: number;
   /** 0..1 : modulation grave irrégulière au ralenti */
   growl?: number;
-  /** balayage rythmique du filtre */
-  funkyWah?: boolean;
   /** 0..1 : irrégularité du calendrier d'allumage entre les bancs (demi-ordres) */
   rumble?: number;
   /** positions d'allumage 0..1 sur un cycle de 720°, une par cylindre */
@@ -52,8 +50,6 @@ export const ENGINES: Record<string, EngineProfile> = {
   turbo4:    { name:'4L Turbo', cylinders:4, idleRPM:850, maxRPM:7500, redline:7200, harmonics:[1,2,3],      roughness:0.35, brightness:1.00, crackle:0.35, turbo:true },
   v10rally:  { name:'V10 Rallye', cylinders:10, idleRPM:1000, maxRPM:8500, redline:8200, harmonics:[1,2,3,4,5,6],    roughness:0.45, brightness:1.05, crackle:0.9,  turbo:false },
   grogne:    { name:'V8 Big Block', cylinders:8, idleRPM:650, maxRPM:6000, redline:5800, harmonics:[0.5,1,1.5,2,3], roughness:0.55, brightness:0.32, crackle:0.8, turbo:false, growl:0.9 },
-  funky:     { name:'Funk Machine', cylinders:6, idleRPM:800, maxRPM:6500, redline:6300, harmonics:[1,2,3,4], roughness:0.5, brightness:0.9, crackle:0.55, turbo:false, funkyWah:true },
-  tondeuse:  { name:'Tondeuse à Gazon', cylinders:1, idleRPM:550, maxRPM:3200, redline:3000, harmonics:[1,2], roughness:0.75, brightness:0.35, crackle:0.7, turbo:false, mechanical:1 },
 
   // --- véhicules iconiques : mêmes paramètres de synthèse, réglés pour évoquer leur timbre propre ---
   ferrari: { name:'Ferrari F40', cylinders:8, idleRPM:900, maxRPM:7750, redline:7500, harmonics:[1,2,3,4,5], roughness:0.18, brightness:1.1,  crackle:0.5,  turbo:true },
@@ -75,7 +71,7 @@ export const ENGINES: Record<string, EngineProfile> = {
 // n'en ont presque pas — ils sifflent au lieu de gronder.
 const RUMBLE_OVERRIDES: Record<string, number> = {
   harley: 1, grogne: 0.95, mecanique: 0.7, amg: 0.62, v8: 0.55, v8crackle: 0.5,
-  tondeuse: 0.5, porsche: 0.35, turbo4: 0.32, v10rally: 0.26, v6: 0.25, funky: 0.4,
+  porsche: 0.35, turbo4: 0.32, v10rally: 0.26, v6: 0.25,
   ferrari: 0.16, v12: 0.06, lambo: 0.05, bugatti: 0.04,
 };
 // calendriers d'allumage réels, quand la signature du moteur en dépend directement
@@ -109,9 +105,6 @@ const BODY_OVERRIDES: Record<string, BodyResonances> = {
   // bicylindre en V : un gros pot, une résonance grave très marquée et un bloc qui claque
   harley:    { low: [62, 10, 1.3], mid: [180, 6, 1.6],  high: [480, 3, 1.2] },
   mecanique: { low: [80, 7, 1.1],  mid: [220, 5, 1.4],  high: [560, 3, 1.2] },
-  funky:     { low: [90, 5, 1.2],  mid: [260, 5, 1.5],  high: [760, 4, 1.4] },
-  // monocylindre de tondeuse : pas de grave, une tôle qui vibre
-  tondeuse:  { low: [130, 2, 1.0], mid: [380, 6, 1.8],  high: [1600, 7, 1.6] },
 };
 export function bodyResonances(key: string, profile: EngineProfile): BodyResonances {
   if(BODY_OVERRIDES[key]) return BODY_OVERRIDES[key];

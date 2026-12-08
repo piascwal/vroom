@@ -9,8 +9,16 @@ const legacy = loadLegacy(
 );
 
 describe('profils moteur', () => {
-  it('reprennent exactement les réglages du mono-fichier', () => {
-    expect(ENGINES).toEqual(legacy.get('ENGINES'));
+  // Tondeuse à Gazon et Funk Machine ont été retirées volontairement (décembre 2026).
+  const REMOVED = ['tondeuse', 'funky'];
+
+  it('reprennent exactement les réglages du mono-fichier, moteurs retirés à part', () => {
+    const ref = { ...legacy.get('ENGINES') };
+    for (const k of REMOVED) delete ref[k];
+    // l'effet « wah funky » a disparu avec la Funk Machine
+    expect(ENGINES).toEqual(ref);
+    expect(Object.keys(ENGINES)).not.toContain('tondeuse');
+    expect(Object.keys(ENGINES)).not.toContain('funky');
   });
 
   it('donnent les mêmes résonances de caisse, préréglées ou déduites', () => {
