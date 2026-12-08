@@ -17,6 +17,16 @@ export const SCENES = {
     glow: '255,220,180', glowStrength: 0, particle: 'streak', particleRGB: [190, 200, 220],
     haze: null, decor: null, sun: null, carLight: 1,
     props: ['fir', 'fir', 'oak', 'oak', 'shrub', 'shrub', 'shrub'], nearSparse: 0.6,
+    // bois, prés clôturés, hameau aux fenêtres allumées
+    zoneLen: 520,
+    zones: [
+      { name: 'bois', props: ['fir', 'fir', 'fir', 'oak', 'shrub'], sparse: 0.85 },
+      { name: 'prés', props: ['shrub', 'oak', 'haybale', 'shrub', 'barn'], sparse: 0.35,
+        rows: [{ kind: 'fence', every: 3.1, lat: 6.2, from: 40, to: 60 }] },
+      { name: 'hameau', props: ['house', 'house', 'house', 'oak', 'shrub', 'mailbox'], sparse: 0.6,
+        signs: [{ kind: 'townsign', at: 20 }, { kind: 'speedsign', at: 45, variant: 0 }, { kind: 'speedsign', at: 500, variant: 1, side: -1 }] },
+      { name: 'lisière', props: ['oak', 'oak', 'fir', 'shrub', 'shrub', 'shrub'], sparse: 0.6 },
+    ],
     propsFar: ['fir', 'fir', 'oak', 'fir', 'oak'], farSparse: 0.9,
     foliage: ['#141d16', '#0f1712'], propDark: '#2a2f36', propStone: '#3a3f46', trunk: '#241a12',
     // --- rendu détaillé ---
@@ -29,7 +39,8 @@ export const SCENES = {
     verge: { w: 1.0, color: '#121612' },
     groundTex: { cell: 8, rows: 18, cols: 8, light: '70,80,60', dark: '0,0,0', contrast: 0.22,
       speck: { n: 2, colors: ['#232a1e', '#2c3324', '#1a2016'], tuft: 0.55 } },
-    art: { leaf: '#1d3224', leafLit: '#41633f', trunk: '#3a2d22', shadow: '0,0,0', post: '#d6d8dc' },
+    art: { leaf: '#1d3224', leafLit: '#41633f', trunk: '#3a2d22', shadow: '0,0,0', post: '#d6d8dc',
+      wall: '#3a3d42', roof: '#22201f', hay: '#4a4130', hayDark: '#2a241a', rim: '#5a5038', barn: '#3a2420', barnRoof: '#25272b', fenceWood: '#3a3028', lit: true, door: '#22180f', shutters: '#2c3430' },
     pano(g, span, h){
       panoNight(g, span, h, { seed: 5, starDensity: 900, moon: { u: 0.30, v: 0.20, r: 0.04 } });
       panoClouds(g, span, h, { seed: 29, count: 5, y0: 0.28, y1: 0.62, w0: 1.4, w1: 2.8, thick: 0.045, light: '110,126,156', dark: '20,26,40', alpha: 0.20 });
@@ -47,6 +58,14 @@ export const SCENES = {
     glow: '255,255,255', glowStrength: 0, particle: 'snow', particleRGB: [255, 255, 255],
     haze: 'rgba(207,221,232,0.9)', decor: 'peaks', sun: null, carLight: 0.5,
     props: ['snowfir', 'snowfir', 'snowfir', 'snowfir', 'baretree', 'rock', 'snowpole'],
+    zoneLen: 600,
+    zones: [
+      { name: 'forêt', props: ['snowfir', 'snowfir', 'snowfir', 'snowfir', 'rock', 'snowpole'], sparse: 0.9 },
+      { name: 'alpage', props: ['rock', 'baretree', 'snowpole', 'snowfir', 'chalet'], sparse: 0.35,
+        rows: [{ kind: 'fence', every: 3.1, lat: 6.5, from: 60, to: 80, sides: [-1] }] },
+      { name: 'station', props: ['chalet', 'chalet', 'snowfir', 'snowfir', 'snowpole', 'chalet'], sparse: 0.6,
+        signs: [{ kind: 'townsign', at: 20 }, { kind: 'speedsign', at: 45, variant: 0 }] },
+    ],
     propsFar: ['snowfir', 'snowfir', 'snowfir', 'snowfir', 'baretree', 'rock'],
     foliage: ['#24382b', '#1b2c21'], propDark: '#4c5560', propStone: '#8d97a3', snowy: true, trunk: '#2e2419',
     // --- rendu détaillé ---
@@ -56,7 +75,8 @@ export const SCENES = {
     groundTex: { cell: 11, rows: 22, cols: 8, light: '255,255,255', dark: '104,134,172', contrast: 0.20,
       speck: { n: 2, colors: ['#c3cfdc', '#aebccb', '#9aa9ba', '#7d8068'], tuft: 0.22 } },
     art: { leaf: '#182c25', leafLit: '#33523f', snow: '#f5f8fc', snowShade: '#b3c5db', trunk: '#3b2d23',
-      bark: '#4a4038', barkLit: '#8d8378', rock: '#5e6771', rockLit: '#a2abb5', shadow: '52,78,118' },
+      bark: '#4a4038', barkLit: '#8d8378', rock: '#5e6771', rockLit: '#a2abb5', shadow: '52,78,118',
+      fenceWood: '#5a4634', chaletWood: '#7a5236', chaletStone: '#8d8f92' },
     // trois plans de relief, du plus lointain (pâle, presque de la couleur du ciel) au plus
     // proche (sombre, boisé) : c'est leur étagement qui donne la distance
     pano(g, span, h){
@@ -78,6 +98,14 @@ export const SCENES = {
     haze: null, decor: null, sun: { y: -0.004, r: 0.058, color: '#fff2cc', halo: '255,168,92', follow: 0.25 },
     carLight: 0.8,
     props: ['stonepine', 'tcypress', 'tcypress', 'haybale', 'haybale', 'shrub'], nearSparse: 0.55,
+    zoneLen: 560,
+    zones: [
+      { name: 'allée de cyprès', props: ['tcypress', 'tcypress', 'tcypress', 'shrub'], sparse: 0.9 },
+      { name: 'moissons', props: ['haybale', 'haybale', 'haybale', 'stonepine', 'shrub'], sparse: 0.45 },
+      { name: 'mas', props: ['farmhouse', 'tcypress', 'tcypress', 'stonepine', 'farmhouse', 'shrub'], sparse: 0.5,
+        rows: [{ kind: 'fence', every: 3.1, lat: 6.0, from: 120, to: 300, sides: [1] }] },
+      { name: 'pins parasols', props: ['stonepine', 'stonepine', 'tcypress', 'shrub'], sparse: 0.6 },
+    ],
     propsFar: ['stonepine', 'tcypress', 'tcypress', 'stonepine', 'haybale'], farSparse: 0.85,
     foliage: ['#241726', '#180f1b'], propDark: '#1a1220', propStone: '#2a1e28', trunk: '#150d18',
     // --- rendu détaillé ---
@@ -89,7 +117,7 @@ export const SCENES = {
     groundTex: { cell: 10, rows: 20, cols: 8, light: '255,184,104', dark: '40,18,10', contrast: 0.16,
       speck: { n: 3, colors: ['#8a5e30', '#a3743c', '#6b4424'], tuft: 0.6 } },
     art: { leaf: '#2a1d1c', rim: '#c9824a', trunk: '#24160f', shadow: '30,12,16', leafLit: '#5a3a26',
-      hay: '#c58a3e', hayDark: '#7a4f24' },
+      hay: '#c58a3e', hayDark: '#7a4f24', wall: '#b9744a', roof: '#7e3424', fenceWood: '#4a2e20' },
     pano(g, span, h){
       panoClouds(g, span, h, { seed: 44, count: 6, y0: 0.18, y1: 0.62, w0: 1.6, w1: 3.2, thick: 0.045, light: '255,168,118', dark: '94,46,86', alpha: 0.5 });
       panoRidge(g, span, h, { seed: 21, cells: 4, oct: 4, base: 0.05, amp: 0.20, light: 1, relief: 0.2,
@@ -107,6 +135,13 @@ export const SCENES = {
     glow: '255,240,200', glowStrength: 0, particle: 'dust', particleRGB: [220, 194, 146],
     haze: 'rgba(240,220,170,0.8)', sun: null, carLight: 0.45,
     props: ['saguaro', 'saguaro', 'scrub', 'scrub', 'scrub', 'redrock', 'pricklypear'], nearSparse: 0.55,
+    zoneLen: 650,
+    zones: [
+      { name: 'cactus', props: ['saguaro', 'saguaro', 'scrub', 'pricklypear', 'scrub'], sparse: 0.6 },
+      { name: 'rochers', props: ['redrock', 'redrock', 'scrub', 'redrock', 'scrub'], sparse: 0.5 },
+      { name: 'désolation', props: ['scrub', 'scrub', 'shack', 'billboard', 'redrock'], sparse: 0.25,
+        signs: [{ kind: 'speedsign', at: 30, variant: 1 }] },
+    ],
     propsFar: ['saguaro', 'scrub', 'redrock', 'saguaro', 'scrub', 'redrock'], farSparse: 0.8,
     foliage: ['#4d6b40', '#3e5836'], propDark: '#7a6440', propStone: '#a08050', trunk: '#4a3a22',
     // --- rendu détaillé ---
@@ -228,6 +263,15 @@ export const SCENES = {
     glow: '200,215,235', glowStrength: 0, particle: 'rain', particleRGB: [190, 210, 235],
     haze: null, decor: null, sun: null, carLight: 1, lightning: true,
     props: ['oak', 'oak', 'poplar', 'fir', 'shrub', 'shrub'], nearSparse: 0.6,
+    zoneLen: 560,
+    zones: [
+      { name: 'bocage', props: ['oak', 'oak', 'poplar', 'shrub', 'shrub'], sparse: 0.6 },
+      { name: 'champs', props: ['poplar', 'shrub', 'barn', 'haybale', 'shrub'], sparse: 0.32,
+        rows: [{ kind: 'fence', every: 3.1, lat: 6.4, from: 30, to: 50 }] },
+      { name: 'village', props: ['house', 'house', 'house', 'oak', 'mailbox'], sparse: 0.62,
+        signs: [{ kind: 'townsign', at: 20 }, { kind: 'speedsign', at: 45, variant: 0 }] },
+      { name: 'peupleraie', props: ['poplar', 'poplar', 'poplar', 'shrub'], sparse: 0.8 },
+    ],
     propsFar: ['oak', 'poplar', 'fir', 'oak'], farSparse: 0.85,
     foliage: ['#1b2620', '#141c18'], propDark: '#252b32', propStone: '#333940', trunk: '#1e1811',
     // --- rendu détaillé ---
@@ -239,7 +283,8 @@ export const SCENES = {
     verge: { w: 1.0, color: '#2a332d' },
     groundTex: { cell: 9, rows: 20, cols: 8, light: '110,130,110', dark: '0,0,0', contrast: 0.2,
       speck: { n: 2, colors: ['#2e3a30', '#38463a', '#23302a'], tuft: 0.6 } },
-    art: { leaf: '#1d2b23', leafLit: '#3e5446', trunk: '#2a231e', shadow: '0,0,0', post: '#c8ccd2' },
+    art: { leaf: '#1d2b23', leafLit: '#3e5446', trunk: '#2a231e', shadow: '0,0,0', post: '#c8ccd2',
+      wall: '#5a5d60', roof: '#2e2b2a', barn: '#4a2e26', barnRoof: '#34373b', fenceWood: '#3e342b', lit: true, hay: '#7a6a44', hayDark: '#4a3f28', rim: '#8a7a54' },
     pano(g, span, h){
       panoClouds(g, span, h, { seed: 91, count: 26, y0: -0.06, y1: 0.34, w0: 1.4, w1: 3.0, thick: 0.34, light: '84,92,104', dark: '22,26,32', alpha: 0.92 });
       panoClouds(g, span, h, { seed: 57, count: 12, y0: 0.25, y1: 0.55, w0: 0.9, w1: 2.0, thick: 0.18, light: '112,120,132', dark: '38,44,52', alpha: 0.75 });

@@ -64,7 +64,7 @@ function selectScene(key){
   updateCamera();
   panoState.panoCache = { key: null, cv: null, span: 0 };
   spriteState.decorCache = { key: null, pts: null }; // la silhouette d'horizon change avec la scène
-  roadProps.forEach(pr => { pr.kind = null; }); // les arbres d'un désert n'ont rien à y faire
+  roadProps.forEach(pr => { pr.kind = null; pr.zone = undefined; }); // les arbres d'un désert n'ont rien à y faire
   farProps.forEach(pr => { pr.kind = null; });
   traffic.length = 0;   // on ne double pas un camion sur une piste spatiale
   headingState.sunBearing = null;                            // le soleil se refixe au cap courant

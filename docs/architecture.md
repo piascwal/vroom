@@ -75,6 +75,20 @@ toiles, sans aucune image à télécharger, `screen.ts` dessine les écrans du v
 tableau, `index.ts` règle la lumière et les reflets d'après les couleurs du paysage. Sans
 WebGL, la vue retombe sur son dessin 2D (`f1-cockpit.ts`, `gt-cockpit.ts`).
 
+La route 2D et la scène 3D partagent la même caméra (`render/camera.ts`) : même focale
+(`focalPx`), même horizon, et la hauteur d'œil de la vue (`eyeHeight` : 0,72 m en F1,
+1,05 m en GT, 1,8 m ailleurs). C'est ce qui pose la voiture sur la route au lieu de la faire
+flotter au-dessus.
+
+## Les zones des paysages
+
+Une scène peut découper sa route en zones (`zones`, `zoneLen` dans `render/scenes.ts`) :
+bois, prés clôturés, hameau, alpage, mas, désert de cabanes… Chaque zone a sa palette
+d'éléments, sa densité, des rangées régulières (clôtures) et des panneaux à son entrée. Le
+tirage dépend de la position au sol (`zoneAt` dans `render/scenery.ts`). Les bâtiments
+(`house`, `barn`, `chalet`, `farmhouse`, `shack`) sont peints dans `render/landscapes.ts`,
+aux couleurs de la palette `art` de la scène ; `lit: true` allume des fenêtres la nuit.
+
 ## Typage
 
 Les modules repris tels quels du mono-fichier commencent par `// @ts-nocheck` ; ils sont typés

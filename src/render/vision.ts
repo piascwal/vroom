@@ -4,7 +4,7 @@ import { spawnThunder } from '../audio/fx';
 import { CAM_FOV, VISUAL_SPEED, camNear, roadSlope, visctx, visionCanvas, visionParticles } from './camera';
 import { RAIN_DROPS, SCENES, STARS } from './scenes';
 import { BEAM_SPRITE, GLOW_CYAN, GLOW_MIST, GLOW_RED, GLOW_WARM, decorProfile, drawGlow, getVignette } from './sprites';
-import { FAR_SPAN, PROP_SPAN, farProps, propLift, propOffset, propScale, propYaw, roadNoise, roadPatches, roadProps, sceneExtras, travelled } from './scenery';
+import { FAR_SPAN, PROP_SPAN, farProps, propLift, propOffset, propScale, propYaw, roadNoise, roadPatches, roadProps, sceneExtras, travelled, zoneAt } from './scenery';
 import { drawMesh, drawProp, meshFor } from './mesh3d';
 import { PROP_ART, drawSprite, fogAt, getPanorama, getSprite } from './landscapes';
 import { drawAsteroids, meteors, planetCache, spaceBodies, spawnBody, updateSpace } from './space';
@@ -895,10 +895,14 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
   const nearList = sc.art ? roadProps.concat(sceneExtras(sc)).sort((a, b) => b.dist - a.dist) : roadProps;
   nearList.forEach(pr => {
     if(pr.dist < 1.5) return;
-    if(!pr.fixed && sc.nearSparse != null && pr.seed > sc.nearSparse) return;
+    // la zone (bois, prés, hameau…) se décide à la position au sol de l'élément
+    if(!pr.fixed && pr.zone === undefined) pr.zone = zoneAt(sc, travelled + pr.dist);
+    const sparse = pr.zone ? pr.zone.sparse : sc.nearSparse;
+    if(!pr.fixed && sparse != null && pr.seed > sparse) return;
     if(pr.kind === 'gantry'){ drawGantry(pr.dist); return; }
     if(!pr.kind){
-      pr.kind = palette[Math.floor(Math.random() * palette.length)];
+      const pal = pr.zone ? pr.zone.props : palette;
+      pr.kind = pal[Math.floor(Math.random() * pal.length)];
       pr.offset = propOffset(pr.kind);
       pr.yaw = propYaw(pr.kind, pr.side);
       pr.scale = propScale(pr.kind);
@@ -929,7 +933,12 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
         visctx.beginPath(); visctx.moveTo(a1[0], a1[1]); visctx.lineTo(a2[0], a2[1]); visctx.lineTo(b2[0], b2[1]); visctx.lineTo(b1[0], b1[1]); visctx.closePath(); visctx.fill();
       }
       const fd = sc.fog.lateral ? Math.hypot(pr.dist, pr.offset * sc.fog.lateral) : pr.dist;
-      drawSprite(nearArt, x, rowY(tt), s3, fogAt(sc, fd));
+      // un bâtiment à droite de la route montre son pan gauche, celui qui donne sur la route
+      if(PROP_ART[pr.kind].mirror && pr.side > 0){
+        visctx.save(); visctx.translate(x, 0); visctx.scale(-1, 1);
+        drawSprite(nearArt, 0, rowY(tt), s3, fogAt(sc, fd));
+        visctx.restore();
+      } else drawSprite(nearArt, x, rowY(tt), s3, fogAt(sc, fd));
       // Catadioptres et lampes : ils ne sont pas noyés dans la nuit comme le reste, ils
       // renvoient la lumière des phares (ou l'émettent). Dessinés par-dessus, sans brume.
       const gl = PROP_ART[pr.kind].glint;
