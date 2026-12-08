@@ -251,12 +251,8 @@ export const SCENES = {
     },
   },
 };
-sceneState.currentSceneKey = 'nuit';
-sceneState.lightningBolt = null;      // tracé de l'éclair en cours : segments, branches, durée
 // pluie battante : des traits obliques indépendants des particules, bien plus nombreux
 export const RAIN_DROPS = Array.from({ length: 240 }, () => ({ x: Math.random(), y: Math.random(), s: 0.8 + Math.random() * 0.6, l: 0.025 + Math.random() * 0.05 }));
-sceneState.lightningFlash = 0;
-sceneState.lightningTimer = 6;
 
 // Champ d'étoiles de la scène spatiale : positions tirées une fois, puis simplement
 // décalées avec le cap — elles appartiennent au fond du ciel, pas à la route.

@@ -374,7 +374,6 @@ export function panoRainShafts(g, span, h, o){
   }
 }
 
-panoState.panoCache = { key: null, cv: null, span: 0 };
 export function getPanorama(sc, W, skyH){
   const key = sceneState.currentSceneKey + ':' + W + ':' + Math.round(skyH);
   if(panoState.panoCache.key === key) return panoState.panoCache;

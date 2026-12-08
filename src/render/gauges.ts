@@ -1,15 +1,27 @@
-// @ts-nocheck — portage mécanique de moteur-sim.html, à typer module par module.
+
+import { byId } from '../ui/dom';
 
 // ---------------------------------------------------------------------
 // 4. GAUGES (canvas)
 // ---------------------------------------------------------------------
-const rpmCanvas = document.getElementById('rpmGauge');
-const spdCanvas = document.getElementById('spdGauge');
-export const rctx = rpmCanvas.getContext('2d');
-export const sctx = spdCanvas.getContext('2d');
+const rpmCanvas = byId<HTMLCanvasElement>('rpmGauge');
+const spdCanvas = byId<HTMLCanvasElement>('spdGauge');
+export const rctx = rpmCanvas.getContext('2d')!;
+export const sctx = spdCanvas.getContext('2d')!;
 
-export function drawGauge(ctx, opts){
-  const {value, max, redlineStart, unitLabel, majorStep, isSpeed, flash} = opts;
+export interface GaugeOptions {
+  value: number;
+  max: number;
+  redlineStart: number | null;
+  unitLabel: string;
+  majorStep: number;
+  isSpeed: boolean;
+  /** 0..1 : flash de la pétarade sur le compte-tours */
+  flash?: number;
+}
+
+export function drawGauge(ctx: CanvasRenderingContext2D, opts: GaugeOptions){
+  const {value, max, redlineStart, unitLabel, majorStep, isSpeed, flash = 0} = opts;
   const W = ctx.canvas.width, H = ctx.canvas.height;
   const cx = W/2, cy = H/2, r = W*0.38;
   const startAngle = Math.PI * 0.75;
@@ -91,7 +103,7 @@ export function drawGauge(ctx, opts){
     ctx.lineWidth = 2.5;
     ctx.stroke();
     const lx = cx + Math.cos(a)*(r*0.61), ly = cy + Math.sin(a)*(r*0.61);
-    ctx.fillText(val, lx, ly);
+    ctx.fillText(String(val), lx, ly);
   }
 
   // aiguille

@@ -1,5 +1,5 @@
 // @ts-nocheck — portage mécanique de moteur-sim.html, à typer module par module.
-import { debugState, drive, headingState, synthState } from './state';
+import { debugState, headingState, synthState } from './state';
 import { ENGINES } from '../engine/profiles';
 import { DEFAULT_GEAR_RATIOS } from '../engine/gearbox';
 import { physics, stepPhysics } from '../engine/transmission';
@@ -11,7 +11,7 @@ import { updateScenery } from '../render/scenery';
 import { updateTraffic } from '../render/traffic';
 import { drawVision } from '../render/vision';
 import { capReadout, capVal, fillBrake, fillGas, gearVal, nitroBtn, rpmStat, spdStat } from '../ui/menus';
-import { DECEL_FADE_FLOOR, DECEL_FADE_SPAN, DEFAULT_CRACKLE, DOWNSHIFT_BLIP_FRAC, DOWNSHIFT_BLIP_S, DOWNSHIFT_S, LIMITER_RECOVERY_TIME, NITRO_COOLDOWN, NITRO_KICK_DURATION, SHIFT_PUNCH_S, STEADY_RATE_KMH_S, UPSHIFT_S } from './drive-state';
+import { DECEL_FADE_FLOOR, DECEL_FADE_SPAN, DEFAULT_CRACKLE, DOWNSHIFT_BLIP_FRAC, DOWNSHIFT_BLIP_S, DOWNSHIFT_S, LIMITER_RECOVERY_TIME, NITRO_COOLDOWN, NITRO_KICK_DURATION, SHIFT_PUNCH_S, STEADY_RATE_KMH_S, UPSHIFT_S, drive } from './drive-state';
 import { sdPowerBtn, sdPowerLbl, sdRevRpm, workshopOpen } from '../ui/workshop';
 import { revPedalBtn } from '../ui/controls';
 

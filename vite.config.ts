@@ -11,6 +11,9 @@ export default defineConfig({
   preview: { port: 4173 },
   build: {
     target: 'chrome109', // navigateur de l'écran Tesla
+    // Le minifieur CSS réécrit certaines couleurs et ombres : les boutons ne sont plus tout à
+    // fait identiques à ceux du mono-fichier d'origine. 4 ko de gzip en plus, on s'en passe.
+    cssMinify: false,
     rolldownOptions: {
       input: {
         index: resolve(import.meta.dirname, 'index.html'),

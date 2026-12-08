@@ -1,4 +1,3 @@
-// @ts-nocheck — portage mécanique de moteur-sim.html, à typer module par module.
 import { headingState } from '../cockpit/state';
 
 // --- VIRAGES ---------------------------------------------------------------------------
@@ -7,9 +6,6 @@ import { headingState } from '../cockpit/state';
 // mais sa vitesse de rotation — tourner de 20°/s, c'est un virage franc. En mode débug
 // (pédales), faute de cap réel, on génère une route qui serpente d'elle-même.
 export const CURVE_FULL_RATE = 22;   // deg/s au-delà desquels le virage est dessiné à fond
-headingState.headingRate = 0;          // vitesse de rotation du cap, déduite chaque image du suivi lissé
-headingState.lastHeadingDeg = null;
-headingState.lastHeadingSample = 0;   // pour l'affichage brut (0..360°)
 // Accumulateur continu (jamais de saut 359°→0°) et cap réellement suivi par la caméra,
 // lissé image par image plutôt que recalculé à chaque relevé GPS. La fréquence des relevés
 // watchPosition est très irrégulière selon navigateur/appareil (parfois plusieurs par
@@ -19,17 +15,10 @@ headingState.lastHeadingSample = 0;   // pour l'affichage brut (0..360°)
 // retombait à zéro avant d'avoir pu produire un virage visible. Le cap suivi progresse
 // maintenant à chaque image, à une vitesse plafonnée, vers le dernier cap connu : la
 // courbure ne dépend plus du rythme auquel le navigateur livre ses positions.
-headingState.headingTargetDeg = null;
-headingState.headingFollowed = null;
-headingState.headingSource = null;     // 'gps' | 'trajet' | 'boussole' — d'où vient le cap, affiché en mode réel
-headingState.lastFixLat = null;
-headingState.lastFixLon = null;
-headingState.roadCurve = 0;            // -1..1 lissé : ce qui est réellement dessiné
-headingState.simCurve = 0;
-headingState.simCurveTarget = 0;
-headingState.simCurveTimer = 0;
 
-export function applyHeadingSample(deg, tMs, source){
+export type HeadingSource = 'gps' | 'trajet' | 'boussole';
+
+export function applyHeadingSample(deg: number | null, tMs: number, source?: HeadingSource){
   if(deg == null || Number.isNaN(deg)) return;
   if(source) headingState.headingSource = source;
   if(headingState.headingTargetDeg == null){
@@ -45,7 +34,8 @@ export function applyHeadingSample(deg, tMs, source){
   headingState.lastHeadingSample = tMs || Date.now();
 }
 
-function onDeviceHeading(e){
+// webkitCompassHeading : extension iOS, absente des types DOM standard
+function onDeviceHeading(e: DeviceOrientationEvent & { webkitCompassHeading?: number }){
   // iOS expose un cap boussole direct ; ailleurs, alpha est un cap absolu compté à l'envers
   const compass = e.webkitCompassHeading;
   // la boussole ne sert que de dernier recours : le GPS et le trajet sont plus fiables en voiture
@@ -63,15 +53,11 @@ export function startCompass(){
     compassBound = true;
   };
   // iOS exige une autorisation, demandée depuis un geste utilisateur (le bouton Démarrer)
-  if(typeof DeviceOrientationEvent.requestPermission === 'function'){
-    DeviceOrientationEvent.requestPermission().then(r => { if(r === 'granted') bind(); }).catch(() => {});
+  const DOE = DeviceOrientationEvent as typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> };
+  if(typeof DOE.requestPermission === 'function'){
+    DOE.requestPermission().then(r => { if(r === 'granted') bind(); }).catch(() => {});
   } else {
     bind();
   }
 }
 
-// --- TRAFIC ----------------------------------------------------------------------------
-// Des véhicules plus lents apparaissent devant, se rapprochent à la différence de vitesse
-// réelle et finissent par sortir de l'écran quand on les double.
-headingState.worldHeading = 0;         // cap cumulé, en degrés
-headingState.sunBearing = null;        // azimut du soleil, fixé une fois pour toutes à la scène

@@ -1,5 +1,6 @@
-// @ts-nocheck — portage mécanique de moteur-sim.html, à typer module par module.
-import { debugState, drive, geoState } from '../cockpit/state';
+import { debugState, geoState } from '../cockpit/state';
+import { drive } from '../cockpit/drive-state';
+import type { EngineProfile } from './profiles';
 import { DEFAULT_GEAR_RATIOS, SHIFT_DOWN_BRAKE_DEFAULT, SHIFT_DOWN_COAST_DEFAULT, SHIFT_UP_FRAC_DEFAULT, engineRPMForSpeed } from './gearbox';
 
 export const physics = {
@@ -11,7 +12,7 @@ export const physics = {
   running: false,
 };
 
-export function stepPhysics(dt, profile){
+export function stepPhysics(dt: number, profile: EngineProfile){
   if(!physics.running){
     physics.speed = 0; physics.rpm = 0; physics.gear = 1;
     physics.throttle = 0; physics.brake = 0;

@@ -2,42 +2,81 @@
 //
 // Une variable écrite par un autre module que celui qui la déclare ne peut pas être un import
 // ES (les liaisons importées sont en lecture seule) : elle devient une propriété d'un des objets
-// ci-dessous, un par module propriétaire. Le module propriétaire en pose la valeur initiale.
-// Ce fichier n'importe rien : il est toujours évalué en premier, quel que soit l'ordre des modules.
+// ci-dessous, regroupés par domaine. Ce fichier n'importe rien : il est toujours évalué en
+// premier, quel que soit l'ordre des modules, et chaque valeur existe dès le chargement.
+// L'état de conduite (régime affiché, nitro, atténuations…) vit dans ./drive-state.ts.
 
-/** Propriétaire : src/gps/geo.ts — gpsSpeedKmh, smoothedGpsSpeed, prevSpeedForAccel */
-export const geoState: Record<string, any> = {};
+/** Mode pédales (débug) ou vitesse réelle du GPS — src/ui/debug.ts */
+export const debugState = {
+  debugMode: false,
+};
 
-/** Propriétaire : src/audio/synth.ts — popCooldown, overrunTime, popBurst, popFlash, prevThrottleVal, prevGear, ambienceOn */
-export const synthState: Record<string, any> = {};
+/** Vitesse réelle — src/gps/geo.ts */
+export const geoState = {
+  gpsSpeedKmh: null as number | null, // dernière vitesse GPS connue (km/h), null si indisponible
+  smoothedGpsSpeed: 0,                // vitesse lissée injectée dans physics.speed
+  prevSpeedForAccel: 0,               // pour déduire une accélération/freinage "virtuels" du delta de vitesse réelle
+};
 
-/** Propriétaire : src/audio/fx.ts — brownBuffer */
-export const fxState: Record<string, any> = {};
+/** Cap, courbure de la route dessinée et soleil — src/gps/heading.ts */
+export const headingState = {
+  headingRate: 0,                     // vitesse de rotation du cap, déduite chaque image du suivi lissé
+  lastHeadingDeg: null as number | null,
+  lastHeadingSample: 0,               // pour l'affichage brut (0..360°)
+  headingTargetDeg: null as number | null,
+  headingFollowed: null as number | null,
+  headingSource: null as 'gps' | 'trajet' | 'boussole' | null, // d'où vient le cap, affiché en mode réel
+  lastFixLat: null as number | null,
+  lastFixLon: null as number | null,
+  roadCurve: 0,                       // -1..1 lissé : ce qui est réellement dessiné
+  simCurve: 0,
+  simCurveTarget: 0,
+  simCurveTimer: 0,
+  worldHeading: 0,                    // cap cumulé, en degrés
+  sunBearing: null as number | null,  // azimut du soleil, fixé une fois pour toutes à la scène
+};
 
-/** Propriétaire : src/render/camera.ts — horizonFrac */
-export const cameraState: Record<string, any> = {};
+/** Événements sonores (pétarades, rapports) et ambiance — src/audio/synth.ts */
+export const synthState = {
+  popCooldown: 0,      // secondes avant le prochain "pop" possible
+  overrunTime: 0,      // secondes écoulées depuis le lever de pied (pétarades plus vives au début)
+  popBurst: 0,         // coups restant dans la salve en cours
+  popFlash: 0,         // 0..1, flash visuel du compteur RPM synchronisé sur la pétarade, décroît avec le temps
+  prevThrottleVal: 0,  // pour détecter un lâcher brusque d'accélérateur (turbo)
+  prevGear: 1,         // pour détecter un changement de rapport
+  ambienceOn: true,    // roulement, vent, pluie et tonnerre : débrayables depuis le menu Paysage
+};
 
-/** Propriétaire : src/render/scenes.ts — currentSceneKey, lightningBolt, lightningFlash, lightningTimer */
-export const sceneState: Record<string, any> = {};
+/** Tampons audio partagés — src/audio/fx.ts */
+export const fxState = {
+  brownBuffer: null as AudioBuffer | null,
+};
 
-/** Propriétaire : src/render/sprites.ts — decorCache */
-export const spriteState: Record<string, any> = {};
+/** Paysage courant et orage — src/render/scenes.ts */
+export const sceneState = {
+  currentSceneKey: 'nuit',
+  lightningBolt: null as { x: number; paths: number[][][]; life: number } | null, // tracé de l'éclair en cours
+  lightningFlash: 0,
+  lightningTimer: 6,
+};
 
-/** Propriétaire : src/gps/heading.ts — headingRate, lastHeadingDeg, lastHeadingSample, headingTargetDeg, headingFollowed, headingSource, lastFixLat, lastFixLon, roadCurve, simCurve, simCurveTarget, simCurveTimer, worldHeading, sunBearing */
-export const headingState: Record<string, any> = {};
+/** Hauteur d'horizon — src/render/camera.ts (une scène peut la descendre) */
+export const cameraState = {
+  horizonFrac: 0.28, // = HORIZON, posé à nouveau par selectScene
+};
 
-/** Propriétaire : src/render/landscapes.ts — panoCache */
-export const panoState: Record<string, any> = {};
+/** Caches de rendu, invalidés au changement de scène */
+export const spriteState = {
+  decorCache: { key: null as string | null, pts: null as unknown },
+};
+export const panoState = {
+  panoCache: { key: null as string | null, cv: null as HTMLCanvasElement | null, span: 0 },
+};
+export const paintState = {
+  pixelBuf: null as HTMLCanvasElement | null,
+};
 
-/** Propriétaire : src/render/paint.ts — pixelBuf */
-export const paintState: Record<string, any> = {};
-
-/** Propriétaire : src/cockpit/drive-state.ts — currentEngineKey, rupteurOn, antilagOn, nitroKickTimer, nitroState, nitroTimer, limiterCooldown, STEADY_BAND_KMH, STEADY_HOLD_S, STEADY_LEVEL, steadyRefSpeed, steadyTimer, steadySpeedRate, prevSteadySpeed, prevThrottleCruise, prevGearCruise, cruiseFade, lowSpeedFade, decelRefSpeed, prevGearEvent, shiftPunchTimer, downshiftBlipTimer, revPedalHeld, revPedal, rpmWander, rpmWanderTarget, rpmWanderTimer, rpmShown, shiftSlewTimer, shiftSlewRate, shiftCut, starterTimer, startFlare, limiterDipAmount, limiterRecoveryRate */
-export const drive: Record<string, any> = {};
-
-/** Propriétaire : src/engine/user-engines.ts — editingEngineKey */
-export const userEngineState: Record<string, any> = {};
-
-/** Propriétaire : src/ui/debug.ts — debugMode */
-export const debugState: Record<string, any> = {};
-
+/** Moteur enregistré en cours de modification dans l'atelier — src/engine/user-engines.ts */
+export const userEngineState = {
+  editingEngineKey: null as string | null,
+};

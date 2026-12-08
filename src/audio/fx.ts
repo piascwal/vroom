@@ -314,7 +314,6 @@ export function spawnThunder(delay, strength){
 
 // Bruit brun (intégré) : toute son énergie est dans le grave, c'est la matière du roulement
 // des pneus et du tonnerre. Normalisé, puisque l'intégration donne un niveau arbitraire.
-fxState.brownBuffer = null;
 export function buildBrownBuffer(ctx){
   const len = ctx.sampleRate * 4;
   const buffer = ctx.createBuffer(1, len, ctx.sampleRate);

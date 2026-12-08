@@ -1,9 +1,8 @@
-// @ts-nocheck — portage mécanique de moteur-sim.html, à typer module par module.
-import { actx } from './synth';
+import type { EngineProfile } from '../engine/profiles';
 
 // suite pseudo-aléatoire reproductible : deux chargements du même moteur doivent donner
 // exactement le même calendrier d'allumage, sinon le timbre change à chaque visite
-export function seededRandom(seed){
+export function seededRandom(seed: number): () => number {
   let a = seed >>> 0;
   return function(){
     a = (a + 0x6D2B79F5) >>> 0;
@@ -18,13 +17,13 @@ export function seededRandom(seed){
 // multiples entiers de la fréquence d'allumage — c'est le sifflement de synthé qu'on avait.
 // En décalant un banc sur deux et en donnant à chaque cylindre son propre remplissage, on
 // fait apparaître les demi-ordres : le rombissement.
-function firingSchedule(profile, seed){
+export function firingSchedule(profile: EngineProfile, seed: number): { phases: number[]; amps: number[] } {
   const N = Math.max(1, Math.round(profile.cylinders));
   const rnd = seededRandom(seed);
   const rumble = Math.max(0, Math.min(1, profile.rumble != null ? profile.rumble : (profile.roughness || 0) * 1.1));
   const spacing = 1 / N;
   const base = (profile.firingPattern && profile.firingPattern.length === N) ? profile.firingPattern : null;
-  const phases = [], amps = [];
+  const phases: number[] = [], amps: number[] = [];
   for(let i=0;i<N;i++){
     const even = base ? base[i] : i * spacing;
     const bank = (i % 2) ? rumble * spacing * 0.34 : 0;              // décalage systématique d'un banc
@@ -40,7 +39,8 @@ function firingSchedule(profile, seed){
 // `sharp` distingue la pleine charge (impulsion brève, spectre étendu, ça claque) du pied
 // levé (impulsion molle et sourde). C'est ce changement de timbre selon la charge — et pas
 // seulement de volume — qui fait entendre un moteur plutôt qu'une sirène.
-export function buildEngineWave(profile, sharp, seed){
+// Calcul pur, sans Web Audio : c'est ce que les tests comparent à la version d'origine.
+export function engineWaveSpectrum(profile: EngineProfile, sharp: boolean, seed: number): { real: Float32Array; imag: Float32Array } {
   const N = Math.max(1, Math.round(profile.cylinders));
   const H = 384;
   const real = new Float32Array(H + 1);
@@ -78,5 +78,10 @@ export function buildEngineWave(profile, sharp, seed){
     real[k] = re * env;
     imag[k] = im * env;
   }
-  return actx.createPeriodicWave(real, imag);
+  return { real, imag };
+}
+
+export function buildEngineWave(ctx: BaseAudioContext, profile: EngineProfile, sharp: boolean, seed: number): PeriodicWave {
+  const { real, imag } = engineWaveSpectrum(profile, sharp, seed);
+  return ctx.createPeriodicWave(real, imag);
 }

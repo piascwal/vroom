@@ -3,6 +3,9 @@ import { sceneState } from '../cockpit/state';
 import { visualMps } from './camera';
 import { SCENES } from './scenes';
 
+// --- TRAFIC ----------------------------------------------------------------------------
+// Des véhicules plus lents apparaissent devant, se rapprochent à la différence de vitesse
+// réelle et finissent par sortir de l'écran quand on les double.
 const TRAFFIC_MAX = 5;
 const TRAFFIC_COLORS = ['#8f2f28', '#2f4d8f', '#7d7f84', '#8a6a2c', '#2f6b4a', '#5a3a6e'];
 export const traffic = [];

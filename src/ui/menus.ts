@@ -1,5 +1,6 @@
 // @ts-nocheck — portage mécanique de moteur-sim.html, à typer module par module.
-import { cameraState, drive, headingState, panoState, sceneState, spriteState, synthState } from '../cockpit/state';
+import { cameraState, headingState, panoState, sceneState, spriteState, synthState } from '../cockpit/state';
+import { drive } from '../cockpit/drive-state';
 import { ENGINES } from '../engine/profiles';
 import { physics } from '../engine/transmission';
 import { HORIZON, updateCamera, visionCanvas } from '../render/camera';
@@ -42,8 +43,6 @@ export const capVal = document.getElementById('capVal');
 export const fillGas = document.getElementById('fillGas');
 export const fillBrake = document.getElementById('fillBrake');
 const cruiseBtn = document.getElementById('cruiseBtn');
-drive.cruiseControlOn = false;
-drive.cruiseTargetSpeed = 0; // vitesse verrouillée à l'activation, que le régulateur maintient
 
 // --- choix du paysage : bouton et panneau propres, indépendants du moteur ---------------
 const sceneDropdown = document.getElementById('sceneDropdown');

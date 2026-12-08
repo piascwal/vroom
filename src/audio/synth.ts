@@ -16,12 +16,6 @@ let noiseGain = null;
 let oscBank = []; // {osc, gain}
 let lowpass = null;
 export let currentProfileKey = 'mecanique';
-synthState.popCooldown = 0;      // secondes avant le prochain "pop" possible
-synthState.overrunTime = 0;      // secondes écoulées depuis le lever de pied (pétarades plus vives au début)
-synthState.popBurst = 0;         // coups restant dans la salve en cours
-synthState.popFlash = 0;         // 0..1, flash visuel du compteur RPM synchronisé sur la pétarade, décroît avec le temps
-synthState.prevThrottleVal = 0;  // pour détecter un lâcher brusque d'accélérateur (turbo)
-synthState.prevGear = 1;         // pour détecter un changement de rapport
 export let fxGain = null;        // canal dédié pétarade/whoosh, non écrasé par le volume moteur
 let growlLFO = null, growlDepth = null; // "grogne" : modulation grave irrégulière au ralenti
 let wahLFO = null, wahDepth = null;     // "funky" : balayage rythmique du filtre
@@ -45,7 +39,6 @@ let rainGain = null;                            // pluie de la scène d'orage
 let turboOsc = null, turboGain = null, turboHissFilter = null, turboHissGain = null; // sifflement du turbo
 let turboBoost = 0;       // pression de suralimentation 0..1, avec son temps de réponse
 let windGust = 0, windGustTarget = 0, windGustTimer = 0;
-synthState.ambienceOn = true;    // roulement, vent, pluie et tonnerre : débrayables depuis le menu Paysage
 try{ synthState.ambienceOn = localStorage.getItem('vroomAmbience') !== '0'; }catch(e){}
 
 
@@ -378,7 +371,7 @@ export function setEngineProfile(key){
   [[true, 0], [true, 1], [false, 2], [false, 3]].forEach(pair => {
     const sharp = pair[0], n = pair[1];
     const osc = actx.createOscillator();
-    osc.setPeriodicWave(buildEngineWave(profile, sharp, seedBase + n * 911));
+    osc.setPeriodicWave(buildEngineWave(actx, profile, sharp, seedBase + n * 911));
     osc.frequency.value = 10;
     osc.detune.value = (n % 2 ? 1 : -1) * (4 + (profile.roughness || 0) * 10);
     if(jitterPitch) jitterPitch.connect(osc.detune);
@@ -394,7 +387,7 @@ export function setEngineProfile(key){
     oscBank.push({ osc, gain, sharp, pan });
   });
   // le souffle suit le calendrier d'allumage de CE moteur, irrégularités comprises
-  if(fireOsc) fireOsc.setPeriodicWave(buildEngineWave(profile, true, seedBase));
+  if(fireOsc) fireOsc.setPeriodicWave(buildEngineWave(actx, profile, true, seedBase));
 }
 
 // cruiseFade : 1 = phase qui compte (accélération, freinage, changement de rapport),

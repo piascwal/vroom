@@ -1,9 +1,49 @@
-// @ts-nocheck — portage mécanique de moteur-sim.html, à typer module par module.
-
 // ---------------------------------------------------------------------
 // 1. PROFILS MOTEUR
 // ---------------------------------------------------------------------
-export const ENGINES = {
+
+/** Réglages d'un moteur : tout ce que la synthèse, la boîte et l'atelier lisent. */
+export interface EngineProfile {
+  name: string;
+  cylinders: number;
+  idleRPM: number;
+  maxRPM: number;
+  redline: number;
+  /** ordres accentués, en multiples de la fréquence d'allumage (0.5 = demi-ordre) */
+  harmonics: number[];
+  /** 0..1 : dispersion cycle à cycle et grain du timbre */
+  roughness: number;
+  /** 0..~1.3 : étendue du spectre à pleine charge */
+  brightness: number;
+  /** 0..1 : propension aux pétarades au lever de pied */
+  crackle: number;
+  turbo: boolean;
+  /** 0..1 : cliquetis de distribution, une bouffée de bruit par combustion */
+  mechanical?: number;
+  /** 0..1 : modulation grave irrégulière au ralenti */
+  growl?: number;
+  /** balayage rythmique du filtre */
+  funkyWah?: boolean;
+  /** 0..1 : irrégularité du calendrier d'allumage entre les bancs (demi-ordres) */
+  rumble?: number;
+  /** positions d'allumage 0..1 sur un cycle de 720°, une par cylindre */
+  firingPattern?: number[];
+  /** fréquence du tube d'échappement des détonations, en Hz */
+  pipeHz?: number;
+  popLength?: number;
+  limiterCutMs?: number;
+  antilagWeight?: number;
+  gearRatios?: number[];
+  shiftUpFrac?: number;
+  shiftDownCoastFrac?: number;
+  shiftDownBrakeFrac?: number;
+}
+
+/** Une résonance fixe : [fréquence Hz, gain dB, Q]. */
+export type Resonance = [number, number, number];
+export interface BodyResonances { low: Resonance; mid: Resonance; high: Resonance; }
+
+export const ENGINES: Record<string, EngineProfile> = {
   mecanique: { name:'Moteur Brut', cylinders:6, idleRPM:700, maxRPM:5500, redline:5300, harmonics:[0.5,1,2,3], roughness:0.6, brightness:0.5, crackle:0.6, turbo:false, mechanical:0.85 },
   v6:  { name:'V6',  cylinders:6,  idleRPM:800, maxRPM:7000, redline:6800, harmonics:[1,2,3,4],       roughness:0.22, brightness:0.85, crackle:0,    turbo:false },
   v8:  { name:'V8',  cylinders:8,  idleRPM:700, maxRPM:6500, redline:6300, harmonics:[1,2,3,4,5],     roughness:0.30, brightness:0.70, crackle:0,    turbo:false },
@@ -33,14 +73,14 @@ export const ENGINES = {
 // intervalles parfaitement égaux, ce qui ajoute des demi-ordres (des composantes à la moitié
 // de la fréquence d'allumage) au spectre. Un V12 ou un W16, quasi parfaitement équilibrés,
 // n'en ont presque pas — ils sifflent au lieu de gronder.
-const RUMBLE_OVERRIDES = {
+const RUMBLE_OVERRIDES: Record<string, number> = {
   harley: 1, grogne: 0.95, mecanique: 0.7, amg: 0.62, v8: 0.55, v8crackle: 0.5,
   tondeuse: 0.5, porsche: 0.35, turbo4: 0.32, v10rally: 0.26, v6: 0.25, funky: 0.4,
   ferrari: 0.16, v12: 0.06, lambo: 0.05, bugatti: 0.04,
 };
 // calendriers d'allumage réels, quand la signature du moteur en dépend directement
 // (V-twin Harley à 45° : deuxième cylindre à 405° sur 720, d'où le « potato-potato »)
-const FIRING_OVERRIDES = { harley: [0, 0.5625] };
+const FIRING_OVERRIDES: Record<string, number[]> = { harley: [0, 0.5625] };
 
 // Résonances de caisse et d'échappement propres à chaque moteur : trois bosses fixes [Hz,
 // gain dB, Q] (grave, bloc, ligne). Ce sont elles, bien plus que les harmoniques, qui font
@@ -48,7 +88,7 @@ const FIRING_OVERRIDES = { harley: [0, 0.5625] };
 // les harmoniques qui les traversent. Avant, tous les moteurs partageaient la même caisse.
 // Les moteurs sans entrée ici (dont ceux de l'atelier) reçoivent des valeurs déduites de
 // leur nombre de cylindres et de leur brillance.
-const BODY_OVERRIDES = {
+const BODY_OVERRIDES: Record<string, BodyResonances> = {
   // gros V8 culbutés : grave appuyé, bloc sourd, ligne courte et basse
   grogne:    { low: [72, 9, 1.0],  mid: [210, 5, 1.3],  high: [520, 3, 1.1] },
   v8:        { low: [85, 7, 1.1],  mid: [240, 4, 1.4],  high: [640, 3.5, 1.2] },
@@ -73,7 +113,7 @@ const BODY_OVERRIDES = {
   // monocylindre de tondeuse : pas de grave, une tôle qui vibre
   tondeuse:  { low: [130, 2, 1.0], mid: [380, 6, 1.8],  high: [1600, 7, 1.6] },
 };
-export function bodyResonances(key, profile){
+export function bodyResonances(key: string, profile: EngineProfile): BodyResonances {
   if(BODY_OVERRIDES[key]) return BODY_OVERRIDES[key];
   const cyl = Math.max(1, Math.round(profile.cylinders || 6));
   const b = profile.brightness != null ? profile.brightness : 0.8;

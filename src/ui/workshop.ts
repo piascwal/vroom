@@ -1,5 +1,6 @@
 // @ts-nocheck — portage mécanique de moteur-sim.html, à typer module par module.
-import { drive, userEngineState } from '../cockpit/state';
+import { userEngineState } from '../cockpit/state';
+import { drive } from '../cockpit/drive-state';
 import { ENGINES } from '../engine/profiles';
 import { DEFAULT_GEAR_RATIOS, SHIFT_DOWN_BRAKE_DEFAULT, SHIFT_DOWN_COAST_DEFAULT, SHIFT_UP_FRAC_DEFAULT } from '../engine/gearbox';
 import { setEngineProfile } from '../audio/synth';

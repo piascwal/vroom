@@ -1,5 +1,3 @@
-// @ts-nocheck — portage mécanique de moteur-sim.html, à typer module par module.
-
 // ---------------------------------------------------------------------
 // 2. PHYSIQUE : vitesse <-> régime via rapports de boîte
 // ---------------------------------------------------------------------
@@ -22,12 +20,14 @@ export const SHIFT_DOWN_BRAKE_DEFAULT = 0.42;      // rétrogradation au frein (
 const FINAL_DRIVE = 3.9;
 const WHEEL_FACTOR = 0.1131; // speed(km/h) = wheelRPM * WHEEL_FACTOR
 
-export function engineRPMForSpeed(speedKmh, gear, ratios){
+/** Régime moteur pour une vitesse donnée sur un rapport (1 = premier). */
+export function engineRPMForSpeed(speedKmh: number, gear: number, ratios: readonly number[]): number {
   const ratio = ratios[gear-1];
   const wheelRPM = speedKmh / WHEEL_FACTOR;
   return wheelRPM * ratio * FINAL_DRIVE;
 }
-function speedForEngineRPM(rpm, gear, ratios){
+/** Vitesse obtenue à un régime donné sur un rapport (1 = premier). */
+export function speedForEngineRPM(rpm: number, gear: number, ratios: readonly number[]): number {
   const ratio = ratios[gear-1];
   const wheelRPM = rpm / (ratio * FINAL_DRIVE);
   return wheelRPM * WHEEL_FACTOR;

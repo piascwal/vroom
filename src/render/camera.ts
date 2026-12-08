@@ -25,7 +25,6 @@ export const visctx = visionCanvas.getContext('2d');
 const CAM_H = 1.8;            // mètres : hauteur de l'œil — c'est le réglage de l'impression de vitesse
 const CAM_F_FRAC = 0.72;      // focale en fraction de largeur d'écran (champ ≈ 70°)
 export const HORIZON = 0.28;         // position de l'horizon, en fraction de la hauteur d'écran
-cameraState.horizonFrac = HORIZON;    // une scène peut le descendre pour donner de la place au paysage
 export const CAM_FOV = 70;           // degrés de paysage couverts par la largeur de l'écran
 export let camNear = 6;              // mètres : distance du bas de l'écran (recalculé au redimensionnement)
 export let roadSlope = 400;          // pixels de demi-chaussée par unité de tt

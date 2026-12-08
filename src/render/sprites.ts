@@ -61,7 +61,6 @@ export function drawGlow(sprite, x, y, r, alpha){
 // Silhouettes d'horizon : calculées une seule fois par scène et par largeur d'écran, puis
 // simplement décalées à l'écran (parallaxe) — recalculer un profil de montagne à chaque
 // image le ferait grouiller.
-spriteState.decorCache = { key: null, pts: null };
 export function decorProfile(kind, W){
   const key = kind + ':' + W;
   if(spriteState.decorCache.key === key) return spriteState.decorCache.pts;

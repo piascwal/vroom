@@ -1,12 +1,12 @@
 // @ts-nocheck — portage mécanique de moteur-sim.html, à typer module par module.
-import { debugState, drive, geoState } from '../cockpit/state';
+import { debugState, geoState } from '../cockpit/state';
 import { physics } from '../engine/transmission';
 import { startGeoWatch, stopGeoWatch } from '../gps/geo';
 import { actx, initAudio } from '../audio/synth';
 import { STARTER_S, spawnNitro, spawnStarter } from '../audio/fx';
 import { startCompass } from '../gps/heading';
 import { antilagBtn, nitroBtn, pedalBrake, pedalGas, powerBtn, rupteurBtn } from './menus';
-import { NITRO_DURATION, NITRO_KICK_DURATION } from '../cockpit/drive-state';
+import { NITRO_DURATION, NITRO_KICK_DURATION, drive } from '../cockpit/drive-state';
 import { sdRevBtn } from './workshop';
 
 // Deux commandes pour un même coup de gaz : la pédale du cockpit et le bouton du banc

@@ -24,7 +24,6 @@ export function mix(a, b, t){
 // Tampon de pixellisation : la scène est rendue normalement, puis réduite au plus proche
 // voisin et réagrandie. Un seul aller-retour suffit à ramener toute l'image — décor, route,
 // véhicules, halos — sur une grille de gros pixels, sans avoir à pixelliser chaque élément.
-paintState.pixelBuf = null;
 
 const stripCache = new Map();
 export function verticalStrip(key, h, paint){

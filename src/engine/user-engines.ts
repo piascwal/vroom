@@ -1,5 +1,6 @@
 // @ts-nocheck — portage mécanique de moteur-sim.html, à typer module par module.
-import { drive, userEngineState } from '../cockpit/state';
+import { userEngineState } from '../cockpit/state';
+import { drive } from '../cockpit/drive-state';
 import { ENGINES } from './profiles';
 import { DEFAULT_GEAR_RATIOS, SHIFT_DOWN_BRAKE_DEFAULT, SHIFT_DOWN_COAST_DEFAULT, SHIFT_UP_FRAC_DEFAULT } from './gearbox';
 import { setEngineProfile } from '../audio/synth';
@@ -11,7 +12,6 @@ import { hideWorkshop, openWorkshop, populateBaseSelect } from '../ui/workshop';
 // enregistrés vivent dans le stockage local du navigateur, jamais ailleurs (rien n'est
 // envoyé nulle part), et rejoignent la liste des moteurs livrés. Leur clé est préfixée pour
 // ne jamais écraser un moteur de l'application ni le slot de travail `custom`.
-userEngineState.editingEngineKey = null; // moteur enregistré en cours de modification (voir l'atelier)
 const USER_ENGINE_PREFIX = 'user:';
 const USER_ENGINE_STORE = 'vroomEngines';
 export const LAST_ENGINE_STORE = 'vroomEngine';
