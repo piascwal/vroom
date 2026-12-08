@@ -14,6 +14,7 @@ import { capReadout, capVal, fillBrake, fillGas, gearVal, nitroBtn, rpmStat, spd
 import { DECEL_FADE_FLOOR, DECEL_FADE_SPAN, DEFAULT_CRACKLE, DOWNSHIFT_BLIP_FRAC, DOWNSHIFT_BLIP_S, DOWNSHIFT_S, LIMITER_RECOVERY_TIME, NITRO_COOLDOWN, NITRO_KICK_DURATION, SHIFT_PUNCH_S, STEADY_RATE_KMH_S, UPSHIFT_S, drive } from './drive-state';
 import { sdPowerBtn, sdPowerLbl, sdRevRpm, workshopOpen } from '../ui/workshop';
 import { revPedalBtn } from '../ui/controls';
+import { drawView } from '../views/carousel';
 
 // ---------------------------------------------------------------------
 // 6. BOUCLE PRINCIPALE
@@ -278,6 +279,12 @@ function loop(t){
   drawGauge(rctx, { value: displayRpm, max: Math.ceil(profile.maxRPM/1000)*1000, redlineStart: profile.redline, unitLabel:'tr/min', majorStep: 1000, isSpeed:false, flash: synthState.popFlash });
   drawGauge(sctx, { value: physics.speed, max: 240, redlineStart: null, unitLabel:'km/h', majorStep: 20, isSpeed:true });
   drawVision(physics.speed, physics.throttle, physics.running, dt, nitroKickIntensity, headingState.roadCurve);
+  drawView({
+    rpm: displayRpm, idleRPM: profile.idleRPM, redline: profile.redline, maxRPM: profile.maxRPM,
+    speed: physics.speed, gear: physics.gear, throttle: physics.throttle, brake: physics.brake,
+    running: physics.running, curve: headingState.roadCurve, nitro: drive.nitroState,
+    flash: synthState.popFlash, engineName: profile.name, dt, t: t / 1000,
+  });
 
   // témoin de cap : en conduite réelle, il dit tout de suite si les virages ont une source
   // (et laquelle), au lieu de laisser deviner pourquoi la route reste droite

@@ -80,13 +80,6 @@ function selectScene(key){
 const ambienceRow = document.createElement('button');
 const paintAmbience = () => { ambienceRow.textContent = 'Ambiance sonore : ' + (synthState.ambienceOn ? 'activée' : 'coupée'); };
 
-// --- afficher / masquer le tableau de bord : la route occupe déjà tout l'écran derrière -
-const gaugeToggle = document.getElementById('gaugeToggle');
-function applyGaugeVisibility(hiddenState){
-  document.body.classList.toggle('gauges-hidden', hiddenState);
-  gaugeToggle.classList.toggle('off', hiddenState); // pilote aussi l'icône œil / œil barré
-}
-
 // Branchements exécutés une fois tous les modules chargés (appelé par main.ts).
 export function initMenus(){
   cruiseBtn.addEventListener('click', () => {
@@ -130,10 +123,4 @@ export function initMenus(){
     if(saved && SCENES[saved]) selectScene(saved);
   }catch(e){}
   sceneBtnLabel.textContent = SCENES[sceneState.currentSceneKey].name;
-  gaugeToggle.addEventListener('click', () => {
-    const next = !document.body.classList.contains('gauges-hidden');
-    applyGaugeVisibility(next);
-    try{ localStorage.setItem('vroomGaugesHidden', next ? '1' : '0'); }catch(e){}
-  });
-  try{ applyGaugeVisibility(localStorage.getItem('vroomGaugesHidden') === '1'); }catch(e){ applyGaugeVisibility(false); }
 }
