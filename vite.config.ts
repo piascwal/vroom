@@ -1,0 +1,25 @@
+import { resolve } from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+// Site statique multi-pages. `base: './'` garde des chemins relatifs : le build fonctionne
+// aussi bien à la racine d'un domaine que dans un sous-dossier (GitHub Pages /vroom/).
+// public/legacy/moteur-sim.html est copié tel quel : c'est le mono-fichier d'origine, gardé
+// jouable à côté de la version découpée pour comparer à l'oreille et à l'œil.
+export default defineConfig({
+  base: './',
+  server: { port: 4173 },
+  preview: { port: 4173 },
+  build: {
+    target: 'chrome109', // navigateur de l'écran Tesla
+    rolldownOptions: {
+      input: {
+        index: resolve(import.meta.dirname, 'index.html'),
+        cockpit: resolve(import.meta.dirname, 'moteur-sim.html'),
+        hud: resolve(import.meta.dirname, 'prototypes/hud-forza.html'),
+      },
+    },
+  },
+  test: {
+    include: ['tests/**/*.test.ts'],
+  },
+});
