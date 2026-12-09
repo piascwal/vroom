@@ -17,7 +17,6 @@ import { loadSavedEngines } from '../engine/user-engines';
 import { initMenus } from '../ui/menus';
 import { initWorkshop } from '../ui/workshop';
 import { initControls } from '../ui/controls';
-import { initViews } from '../views/carousel';
 import { startLoop } from './loop';
 
 initDebugToggle();
@@ -25,7 +24,6 @@ loadSavedEngines();
 initMenus();
 initWorkshop();
 initControls();
-initViews();
 startLoop();
 
 // Signale au garde-fou de moteur-sim.html que le code a bien démarré.
