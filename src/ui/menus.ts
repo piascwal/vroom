@@ -64,7 +64,7 @@ function selectScene(key){
   updateCamera();
   panoState.panoCache = { key: null, cv: null, span: 0 };
   spriteState.decorCache = { key: null, pts: null }; // la silhouette d'horizon change avec la scène
-  roadProps.forEach(pr => { pr.kind = null; pr.zone = undefined; }); // les arbres d'un désert n'ont rien à y faire
+  roadProps.forEach(pr => { pr.kind = null; }); // les arbres d'un désert n'ont rien à y faire
   farProps.forEach(pr => { pr.kind = null; });
   traffic.length = 0;   // on ne double pas un camion sur une piste spatiale
   headingState.sunBearing = null;                            // le soleil se refixe au cap courant
@@ -79,6 +79,13 @@ function selectScene(key){
 // l'air font déjà ce bruit-là — on doit pouvoir ne garder que le moteur
 const ambienceRow = document.createElement('button');
 const paintAmbience = () => { ambienceRow.textContent = 'Ambiance sonore : ' + (synthState.ambienceOn ? 'activée' : 'coupée'); };
+
+// --- afficher / masquer le tableau de bord : la route occupe déjà tout l'écran derrière -
+const gaugeToggle = document.getElementById('gaugeToggle');
+function applyGaugeVisibility(hiddenState){
+  document.body.classList.toggle('gauges-hidden', hiddenState);
+  gaugeToggle.classList.toggle('off', hiddenState); // pilote aussi l'icône œil / œil barré
+}
 
 // Branchements exécutés une fois tous les modules chargés (appelé par main.ts).
 export function initMenus(){
@@ -123,4 +130,10 @@ export function initMenus(){
     if(saved && SCENES[saved]) selectScene(saved);
   }catch(e){}
   sceneBtnLabel.textContent = SCENES[sceneState.currentSceneKey].name;
+  gaugeToggle.addEventListener('click', () => {
+    const next = !document.body.classList.contains('gauges-hidden');
+    applyGaugeVisibility(next);
+    try{ localStorage.setItem('vroomGaugesHidden', next ? '1' : '0'); }catch(e){}
+  });
+  try{ applyGaugeVisibility(localStorage.getItem('vroomGaugesHidden') === '1'); }catch(e){ applyGaugeVisibility(false); }
 }

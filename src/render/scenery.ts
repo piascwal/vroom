@@ -26,7 +26,6 @@ export const roadProps = Array.from({ length: 34 }, (_, i) => ({
 }));
 function respawnProp(pr){
   pr.dist += PROP_SPAN;
-  pr.zone = undefined;
   pr.side = Math.random() < 0.5 ? -1 : 1;
   pr.offset = 4.8 + Math.random() * 11;
   pr.scale = 0.75 + Math.random() * 0.6;
@@ -43,7 +42,6 @@ export function propScale(kind){
   if(kind === 'barrier' || kind === 'panel' || kind === 'fence' || kind === 'streetlight') return 1;
   if(kind === 'torch' || kind === 'woodfence') return 1;
   if(kind === 'tyrestack' || kind === 'marshal' || kind === 'distboard') return 1;
-  if(kind === 'house' || kind === 'barn' || kind === 'chalet' || kind === 'farmhouse' || kind === 'shack' || kind === 'billboard' || kind === 'mailbox') return 0.9 + Math.random() * 0.25;
   // une vache est une vache : pas de mise à l'échelle aléatoire sur du vivant
   if(kind === 'cow' || kind === 'pig' || kind === 'villager') return 1;
   return 0.75 + Math.random() * 0.6;
@@ -111,56 +109,8 @@ export let travelled = 0;   // mètres parcourus, sert d'ancre à tout ce qui d�
 // Éléments placés à des distances fixes et non tirés au hasard : sur un circuit, les panneaux
 // de freinage annoncent un virage par 300, 200 puis 100 mètres, toujours dans cet ordre.
 const BRAKE_EVERY = 640;
-// --- ZONES -------------------------------------------------------------------------------
-// Une route de campagne ne longe pas la même forêt sur cent kilomètres : elle traverse un
-// bois, puis des prés clôturés, un hameau, de nouveau des champs. Chaque scène qui le veut
-// décrit ses zones (`sc.zones`) ; la route est découpée en tronçons de `sc.zoneLen` mètres et
-// chaque tronçon tire sa zone d'un hachage de son numéro, jamais deux fois la même de suite.
-// Tout est calculé à partir de la position au sol : en revenant au même endroit, on retrouve
-// le même paysage.
-const zhash = n => { const x = Math.sin(n * 91.345 + 7.13) * 43758.5453; return x - Math.floor(x); };
-export function zoneIndexAt(sc, pos){
-  const n = Math.floor(pos / (sc.zoneLen || 600));
-  const pick = k => Math.floor(zhash(k) * sc.zones.length);
-  let z = pick(n);
-  if(z === pick(n - 1)) z = (z + 1) % sc.zones.length;
-  return { n, z };
-}
-export function zoneAt(sc, pos){
-  return sc.zones ? sc.zones[zoneIndexAt(sc, pos).z] : null;
-}
-
 export function sceneExtras(sc){
   const out = [];
-  // éléments réguliers propres à une zone : clôtures des prés, panneau d'entrée de hameau…
-  if(sc.zones){
-    const ZL = sc.zoneLen || 600;
-    const n0 = Math.floor(travelled / ZL), n1 = Math.floor((travelled + PROP_SPAN) / ZL);
-    for(let n = n0; n <= n1; n++){
-      const zone = sc.zones[zoneIndexAt(sc, n * ZL + 1).z];
-      const start = n * ZL;
-      (zone.rows || []).forEach((rw, ri) => {
-        const a = Math.max(start + (rw.from || 0), travelled + 1.5), b = Math.min(start + ZL - (rw.to || 0), travelled + PROP_SPAN);
-        for(let pos = Math.ceil(a / rw.every) * rw.every; pos < b; pos += rw.every){
-          // `segment` : la rangée n'existe que par tronçons (une clôture s'arrête à un
-          // chemin, reprend plus loin), un tronçon sur `keep` en moyenne, d'un côté à la fois
-          (rw.sides || [-1, 1]).forEach(side => {
-            if(rw.segment){
-              const sn = Math.floor(pos / rw.segment);
-              if(zhash(sn * 2 + (side > 0 ? 1 : 0) + ri * 17) > rw.keep) return;
-            }
-            out.push({ dist: pos - travelled, side, offset: rw.lat, kind: rw.kind, seed: 0,
-            variant: (Math.round(pos / rw.every) + ri) % 2, scale: 1, yaw: 0, fixed: true });
-          });
-        }
-      });
-      // panneaux à l'entrée de la zone, côté droit
-      (zone.signs || []).forEach(sg => {
-        const d = start + sg.at - travelled;
-        if(d > 1.5 && d < PROP_SPAN) out.push({ dist: d, side: sg.side || 1, offset: sg.lat || 5.2, kind: sg.kind, seed: 0, variant: sg.variant || 0, scale: 1, yaw: 0, fixed: true });
-      });
-    }
-  }
   if(sc.poles){
     // une ligne de poteaux régulière : c'est l'écart constant qui la fait lire comme une ligne
     const E = sc.poles.every, n0 = Math.floor(travelled / E);
@@ -229,12 +179,6 @@ export function propOffset(kind){
   if(kind === 'woodfence') return 5.8 + Math.random() * 0.6;
   if(kind === 'marker' || kind === 'snowpole') return 4.8 + Math.random() * 0.8;
   if(kind === 'lightpost') return 4.5;
-  // les maisons se tiennent en retrait de la route, derrière leur jardin
-  if(kind === 'house' || kind === 'farmhouse' || kind === 'chalet') return 11 + Math.random() * 9;
-  if(kind === 'barn') return 14 + Math.random() * 10;
-  if(kind === 'shack') return 10 + Math.random() * 8;
-  if(kind === 'billboard') return 9 + Math.random() * 4;
-  if(kind === 'mailbox') return 5.0 + Math.random() * 0.4;
   return 5.5 + Math.random() * 10;
 }
 

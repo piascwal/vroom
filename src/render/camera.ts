@@ -22,30 +22,20 @@ export const visctx = visionCanvas.getContext('2d');
 //     camNear           = f·h / (H-horizon)
 // La pente de la chaussée mesure donc directement la hauteur de caméra. L'ancienne valeur
 // (0,48·W) correspondait à 4 m sur grand écran et 13 m sur téléphone : la vue d'un car.
-// hauteur de l'œil : cameraState.eyeHeight (1,8 m hors habitacle) — c'est le réglage de l'impression de vitesse
+const CAM_H = 1.8;            // mètres : hauteur de l'œil — c'est le réglage de l'impression de vitesse
 const CAM_F_FRAC = 0.72;      // focale en fraction de largeur d'écran (champ ≈ 70°)
 export const HORIZON = 0.28;         // position de l'horizon, en fraction de la hauteur d'écran
 export const CAM_FOV = 70;           // degrés de paysage couverts par la largeur de l'écran
 export let camNear = 6;              // mètres : distance du bas de l'écran (recalculé au redimensionnement)
 export let roadSlope = 400;          // pixels de demi-chaussée par unité de tt
 
-/** Focale en pixels. Hors habitacle, 0,72 × largeur (≈ 70° de champ). Dans un habitacle, un
- *  champ plus large (≈ 90° en paysage, ≈ 80° en hauteur sur téléphone), celui d'une caméra
- *  embarquée : sans lui on ne verrait que le volant. La scène 3D prend la même focale. */
-export function focalPx(W, H){
-  return cameraState.cockpit ? Math.max(0.5 * W, 0.596 * H) : CAM_F_FRAC * W;
-}
-
 export function updateCamera(){
   const W = visionCanvas.width, H = visionCanvas.height;
   const below = H - H * cameraState.horizonFrac;
   // En portrait, la hauteur voulue étalerait la chaussée sur près de dix largeurs d'écran
   // et il ne resterait que du bitume : on plafonne, quitte à relever un peu la caméra.
-  // Dans un habitacle, le bas de l'écran est caché par la voiture : on garde la vraie
-  // hauteur d'œil, sans plafond, pour que la route et la voiture 3D tombent d'accord.
-  const low = cameraState.eyeHeight < 1.5;
-  roadSlope = Math.min(4 * below / cameraState.eyeHeight, W * (low ? 12 : 1.9));
-  camNear = focalPx(W, H) * 4 / roadSlope;
+  roadSlope = Math.min(4 * below / CAM_H, W * 1.9);
+  camNear = W * CAM_F_FRAC * 4 / roadSlope;
 }
 function resizeVisionCanvas(){
   visionCanvas.width = window.innerWidth;
