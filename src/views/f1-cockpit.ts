@@ -166,6 +166,7 @@ export const f1CockpitView: CockpitView = {
   key: 'f1',
   label: 'Cockpit F1',
   scene3d: 'f1',
+  eyeHeight: 0.72,
   draw(ctx, w, h, f) {
     const portrait = h > w;
     const unit = portrait ? w / 390 : w / 1600;

@@ -6,7 +6,8 @@
 // ambiante, le reflet dans les vernis et la force du soleil ; la nuit, il ne reste que la
 // lueur des écrans. Les éclairs de l'orage passent aussi dans l'habitacle.
 import * as THREE from 'three';
-import { sceneState } from '../../cockpit/state';
+import { cameraState, sceneState } from '../../cockpit/state';
+import { focalPx } from '../../render/camera';
 import { SCENES } from '../../render/scenes';
 import type { ViewFrame } from '../frame';
 import { type Materials, makeMaterials } from './materials';
@@ -15,7 +16,6 @@ import { buildF1 } from './f1';
 import { buildGT } from './gt';
 
 export type CockpitKind = 'f1' | 'gt';
-const HORIZON = 0.32;
 
 let renderer: THREE.WebGLRenderer;
 let scene: THREE.Scene;
@@ -145,13 +145,12 @@ export function render(kind: CockpitKind, f: ViewFrame, w: number, h: number) {
   }
   lightFromScene();
 
-  // champ de vision selon l'orientation, et tangage pour que l'horizon de la route 2D tombe
-  // à peu près à la hauteur de celui de la scène 3D. Hauteur fixe : si on suivait celle de
-  // chaque paysage, le volant monterait et descendrait d'un paysage à l'autre.
-  const portrait = h > w;
-  camera.fov = portrait ? model.fov.portrait : model.fov.landscape;
-  const ndc = 1 - 2 * HORIZON;
-  const pitch = -Math.atan(ndc * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  // Même caméra que la route 2D : même focale (fraction de la largeur d'écran), même
+  // horizon, et l'œil à la hauteur de la vue (cameraState.eyeHeight). La voiture 3D est
+  // ainsi posée sur la route dessinée, à la bonne échelle, au lieu de flotter au-dessus.
+  const focal = focalPx(w, h);
+  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan((h / 2) / focal));
+  const pitch = -Math.atan((h / 2 - cameraState.horizonFrac * h) / focal);
   // vibrations : plus fortes avec la vitesse et le régime
   const amp = f.running ? 0.0012 + Math.min(1, f.speed / 250) * 0.003 + Math.min(1, f.rpm / f.maxRPM) * 0.0008 : 0;
   camera.position.set(Math.sin(f.t * 47) * amp * 0.6, Math.sin(f.t * 61 + 1) * amp, 0);

@@ -10,6 +10,8 @@ import { raceHudView } from './race-hud';
 import { f1CockpitView } from './f1-cockpit';
 import { gtCockpitView } from './gt-cockpit';
 import { byId } from '../ui/dom';
+import { cameraState } from '../cockpit/state';
+import { updateCamera } from '../render/camera';
 
 const noneView: CockpitView = { key: 'aucun', label: 'Aucun compteur', draw() {} };
 const gaugesView: CockpitView = { key: 'compteurs', label: 'Compteurs' };
@@ -54,6 +56,10 @@ function apply(showPager: boolean) {
   (pager.querySelector('.view-name') as HTMLElement).textContent = v.label;
   if (!v.draw) ctx.clearRect(0, 0, cssW, cssH);
   canvas3d.hidden = !v.scene3d;
+  // la route se dessine depuis la hauteur d'œil de la vue (bas dans une monoplace)
+  cameraState.eyeHeight = v.eyeHeight ?? 1.8;
+  cameraState.cockpit = !!v.scene3d;
+  updateCamera();
   if (v.scene3d) load3d();
   try { localStorage.setItem(STORE, v.key); } catch (e) {}
   if (showPager) {

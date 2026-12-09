@@ -801,6 +801,148 @@ PROP_ART.haybale = { h: 1.7, w: 2.6, variants: 3, paint(g, rnd, A){
   for(let i = 1; i < 6; i++){ g.beginPath(); g.ellipse(-Wd / 2, -R, R * 0.38 * i / 6, R * i / 6, 0, 0, Math.PI * 2); g.stroke(); }
   g.fillStyle = A.rim; g.fillRect(-Wd / 2, -R * 2, Wd, R * 0.08);
 } };
+// --- villages et campagne -------------------------------------------------------------------
+// Bâtiment vu de trois quarts : un pignon de face, un long pan à droite qui fuit vers le fond,
+// un toit à deux pentes. Les couleurs viennent de la palette de la scène (A.wall, A.roof…), la
+// nuit (A.lit) une partie des fenêtres est allumée.
+function building(g, rnd, A, o){
+  const W = o.w * jag(rnd, 0.12), H = o.h * jag(rnd, 0.1), D = o.d * jag(rnd, 0.15), R = o.roof * W;
+  const wall = o.wall || A.wall || '#cfc4b0', shade = o.wallShade || A.wallShade || hexLerp(wall, '#000000', 0.32);
+  const roof = o.roofCol || A.roof || '#7a3b2a', roofShade = A.roofShade || hexLerp(roof, '#000000', 0.3);
+  // fuite du pan latéral : presque horizontale. Avec l'œil à hauteur d'homme et la maison
+  // en retrait, le pied du mur du fond ne remonte quasiment pas ; une fuite plus marquée
+  // décollait l'arrière de la maison du sol.
+  const dx = D * 0.5, dy = D * 0.025;
+  groundShadow(g, A, W * 0.6 + dx * 0.5, H * 0.6);
+  // pan latéral, à l'ombre
+  g.fillStyle = shade;
+  g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2 + dx, -dy); g.lineTo(W / 2 + dx, -H - dy); g.lineTo(W / 2, -H); g.closePath(); g.fill();
+  // pignon
+  g.fillStyle = wall; g.fillRect(-W / 2, -H, W, H);
+  // contact au sol : soubassement sombre et herbe qui mord sur le pied des murs
+  g.fillStyle = 'rgba(0,0,0,0.28)';
+  g.fillRect(-W / 2, -0.35, W, 0.35);
+  g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2 + dx, -dy); g.lineTo(W / 2 + dx, -dy - 0.35); g.lineTo(W / 2, -0.35); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(-W / 2, -H); g.lineTo(0, -H - R); g.lineTo(W / 2, -H); g.closePath(); g.fill();
+  // lumière rasante à gauche
+  g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(-W / 2, -H, W * 0.08, H);
+  // toit : pan qui fuit, débord au-dessus du pignon
+  g.fillStyle = roof;
+  g.beginPath(); g.moveTo(0, -H - R - 0.1); g.lineTo(W / 2 + 0.35, -H + 0.25); g.lineTo(W / 2 + 0.35 + dx, -H + 0.25 - dy); g.lineTo(dx, -H - R - 0.1 - dy); g.closePath(); g.fill();
+  g.fillStyle = roofShade;
+  g.beginPath(); g.moveTo(0, -H - R - 0.1); g.lineTo(-W / 2 - 0.35, -H + 0.25); g.lineTo(-W / 2 - 0.15, -H + 0.25); g.lineTo(0, -H - R + 0.15); g.closePath(); g.fill();
+  if(o.snowRoof){
+    g.fillStyle = A.snow || '#f4f7fb';
+    g.beginPath(); g.moveTo(0, -H - R - 0.12); g.lineTo(W / 2 + 0.35, -H + 0.2); g.lineTo(W / 2 + 0.35 + dx, -H + 0.2 - dy); g.lineTo(dx, -H - R - 0.12 - dy); g.lineTo(dx * 0.9, -H - R + 0.2 - dy); g.lineTo(W / 2 + 0.1, -H + 0.55); g.lineTo(0, -H - R + 0.3); g.closePath(); g.fill();
+  }
+  // tuiles : quelques rangs sur le pan éclairé
+  g.strokeStyle = 'rgba(0,0,0,0.18)'; g.lineWidth = 0.05;
+  for(let k = 1; k < 6; k++){
+    const t = k / 6;
+    g.beginPath(); g.moveTo(t * (W / 2 + 0.35), -H - R - 0.1 + t * (R + 0.35)); g.lineTo(t * (W / 2 + 0.35) + dx, -H - R - 0.1 + t * (R + 0.35) - dy); g.stroke();
+  }
+  // cheminée
+  if(o.chimney !== false && rnd() < 0.8){
+    const cx = dx * 0.6 + W * 0.15;
+    g.fillStyle = hexLerp(wall, '#000000', 0.15); g.fillRect(cx, -H - R * 0.75 - dy * 0.6 - 1.1, 0.55, 1.2);
+    g.fillStyle = '#2a2624'; g.fillRect(cx - 0.05, -H - R * 0.75 - dy * 0.6 - 1.2, 0.65, 0.15);
+  }
+  // fenêtres et porte sur le pignon, fenêtres sur le pan
+  const win = (x, y, w, h, side) => {
+    const lit = A.lit && rnd() < 0.55;
+    g.fillStyle = lit ? (rnd() < 0.7 ? '#ffcf7a' : '#ffe3b0') : (A.glass || 'rgba(30,38,48,0.9)');
+    if(side){ g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y - w * dy / D * 0.9); g.lineTo(x + w, y - w * dy / D * 0.9 + h); g.lineTo(x, y + h); g.closePath(); g.fill(); }
+    else g.fillRect(x, y, w, h);
+    if(!lit && o.shutters && !side){ g.fillStyle = o.shutters; g.fillRect(x - w * 0.4, y, w * 0.36, h); g.fillRect(x + w * 1.04, y, w * 0.36, h); }
+  };
+  if(o.door){ g.fillStyle = o.door; g.fillRect(-W * 0.1, -2.1, W * 0.2, 2.1); }
+  const rows = Math.max(1, Math.floor(H / 2.8));
+  for(let r = 0; r < rows; r++){
+    const y = -H + 0.9 + r * 2.8;
+    if(o.door && r === rows - 1){ win(-W * 0.38, y, W * 0.16, 1.1); win(W * 0.22, y, W * 0.16, 1.1); }
+    else { win(-W * 0.3, y, W * 0.16, 1.1); win(W * 0.14, y, W * 0.16, 1.1); }
+    for(let k = 0; k < Math.floor(D / 3); k++) win(W / 2 + (k + 0.4) * dx / (D / 3), y - (k + 0.4) * dy / (D / 3), dx / (D / 3) * 0.35, 1.0, true);
+  }
+}
+// Maison de village : deux niveaux, volets
+PROP_ART.house = { mirror: true, h: 13, w: 16, variants: 5, res: 22, paint(g, rnd, A){
+  building(g, rnd, A, { w: 7, h: 5.4, d: 9, roof: 0.42, door: A.door || '#4a3424', shutters: A.shutters || '#5b6b58' });
+} };
+// Grange : large, basse, bardage de planches, grande porte
+PROP_ART.barn = { mirror: true, h: 10, w: 18, variants: 3, res: 18, paint(g, rnd, A){
+  const wood = A.barn || '#6e3b2c';
+  building(g, rnd, A, { w: 9, h: 4.6, d: 12, roof: 0.36, wall: wood, roofCol: A.barnRoof || '#4b4f55', chimney: false });
+  g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = 0.06;
+  for(let x = -4.2; x < 4.4; x += 0.45){ g.beginPath(); g.moveTo(x, 0); g.lineTo(x, -4.6); g.stroke(); }
+  g.fillStyle = hexLerp(wood, '#000000', 0.45); g.fillRect(-1.6, -3.4, 3.2, 3.4);
+  g.strokeStyle = 'rgba(235,225,205,0.5)'; g.lineWidth = 0.1;
+  g.beginPath(); g.moveTo(-1.6, -3.4); g.lineTo(1.6, 0); g.moveTo(1.6, -3.4); g.lineTo(-1.6, 0); g.stroke();
+} };
+// Chalet : soubassement de pierre, étage en bois, toit large et enneigé
+PROP_ART.chalet = { mirror: true, h: 13, w: 16, variants: 4, res: 22, paint(g, rnd, A){
+  building(g, rnd, A, { w: 8, h: 5.2, d: 9, roof: 0.5, wall: A.chaletWood || '#7a5236', roofCol: '#4a4f57', snowRoof: true, door: '#3a2616', shutters: '#8a3a2a' });
+  g.fillStyle = A.chaletStone || '#8d8f92'; g.fillRect(-4.1, -1.3, 8.2, 1.3);
+  g.strokeStyle = 'rgba(0,0,0,0.2)'; g.lineWidth = 0.05;
+  for(let y = -5.1; y < -1.4; y += 0.32){ g.beginPath(); g.moveTo(-4, y); g.lineTo(4, y); g.stroke(); }
+  g.fillStyle = '#5a3a24'; g.fillRect(-4.3, -3.0, 8.6, 0.18);            // balcon
+  for(let x = -4.2; x < 4.3; x += 0.4) g.fillRect(x, -3.0, 0.08, 1.0);
+} };
+// Mas de campagne toscane : enduit ocre, tuiles canal, petites fenêtres
+PROP_ART.farmhouse = { mirror: true, h: 11, w: 17, variants: 4, res: 20, paint(g, rnd, A){
+  building(g, rnd, A, { w: 9, h: 5.8, d: 10, roof: 0.26, wall: A.wall || '#d6a066', roofCol: A.roof || '#a24a2c', door: '#5a3a24', shutters: '#6a7a4a' });
+} };
+// Cabane abandonnée du désert : planches délavées, toit de tôle
+PROP_ART.shack = { mirror: true, h: 6, w: 10, variants: 3, res: 26, paint(g, rnd, A){
+  building(g, rnd, A, { w: 5, h: 3, d: 5, roof: 0.18, wall: A.wood || '#8a6a48', roofCol: '#7d7a74', chimney: false, door: '#2d2218' });
+  g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 0.05;
+  for(let x = -2.4; x < 2.5; x += 0.3){ g.beginPath(); g.moveTo(x, 0); g.lineTo(x + (rnd() - 0.5) * 0.05, -3); g.stroke(); }
+} };
+// Vieux panneau publicitaire sur pieds : affiche délavée aux aplats de couleur
+PROP_ART.billboard = { h: 9, w: 10, variants: 3, res: 22, paint(g, rnd, A, v){
+  groundShadow(g, A, 3, 3);
+  g.fillStyle = A.wood || '#5f4632';
+  g.fillRect(-3, -5.2, 0.3, 5.2); g.fillRect(2.7, -5.2, 0.3, 5.2);
+  g.fillRect(-3.1, -2.2, 6.2, 0.18);
+  const cols = [['#d9c39a', '#b5473a', '#2f5d7c'], ['#e4d6b0', '#2f6d5a', '#c07a2a'], ['#cdbf9c', '#7a3a5a', '#3a3a3a']][v % 3];
+  g.fillStyle = cols[0]; g.fillRect(-3.6, -8.4, 7.2, 3.4);
+  g.fillStyle = cols[1]; g.fillRect(-3.3, -8.0, 3.4, 2.6);
+  g.fillStyle = cols[2]; g.fillRect(0.4, -7.9, 2.8, 0.5); g.fillRect(0.4, -7.1, 2.2, 0.35); g.fillRect(0.4, -6.4, 2.6, 0.35);
+  g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(-3.6, -8.4, 7.2, 0.4);
+  g.fillStyle = 'rgba(0,0,0,0.12)'; for(let i = 0; i < 6; i++) g.fillRect(-3.6 + rnd() * 6.6, -8.4 + rnd() * 3, 0.6 + rnd(), 0.2);
+} };
+// Clôture de pré : poteaux de bois et deux lisses, 3 m de long
+PROP_ART.fence = { h: 1.6, w: 4, variants: 2, paint(g, rnd, A){
+  const wood = A.fenceWood || '#6b5440';
+  g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(-1.5, -0.02, 3.2, 0.08);
+  g.fillStyle = wood;
+  [-1.5, 0, 1.5].forEach(x => g.fillRect(x - 0.06, -1.25 + rnd() * 0.08, 0.12, 1.25));
+  g.fillRect(-1.6, -1.05, 3.2, 0.09); g.fillRect(-1.6, -0.6, 3.2, 0.09);
+  g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(-1.6, -1.05, 3.2, 0.025);
+} };
+// Panneaux de route : entrée d'agglomération (bandeau blanc bordé de rouge) et limitation
+PROP_ART.townsign = { h: 3, w: 2.4, variants: 1, res: 90, paint(g, rnd, A){
+  groundShadow(g, A, 0.4, 0.6);
+  g.fillStyle = A.post || '#9aa0a6'; g.fillRect(-0.05, -2.4, 0.1, 2.4);
+  g.fillStyle = '#c8282c'; g.fillRect(-0.95, -2.9, 1.9, 0.85);
+  g.fillStyle = '#f4f4f0'; g.fillRect(-0.86, -2.81, 1.72, 0.67);
+  g.fillStyle = '#1c1c1c'; g.fillRect(-0.62, -2.6, 1.24, 0.12); g.fillRect(-0.45, -2.4, 0.9, 0.08);
+}, glint: () => ({ y: 2.45, w: 1.6, h: 0.6, rgb: '255,240,235', range: 120, halo: 0.6, glow: 0.18 }) };
+PROP_ART.speedsign = { h: 3, w: 1.4, variants: 2, res: 90, paint(g, rnd, A, v){
+  groundShadow(g, A, 0.3, 0.6);
+  g.fillStyle = A.post || '#9aa0a6'; g.fillRect(-0.04, -2.3, 0.08, 2.3);
+  g.fillStyle = '#c8282c'; g.beginPath(); g.arc(0, -2.55, 0.42, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#f6f6f2'; g.beginPath(); g.arc(0, -2.55, 0.32, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#151515'; g.font = 'bold 0.34px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(v ? '90' : '50', 0, -2.53);
+}, glint: () => ({ y: 2.55, w: 0.6, h: 0.6, rgb: '255,235,230', range: 110, halo: 0.4, glow: 0.15 }) };
+// Boîte aux lettres au bout d'un chemin
+PROP_ART.mailbox = { h: 1.5, w: 1, variants: 2, res: 110, paint(g, rnd, A, v){
+  g.fillStyle = A.fenceWood || '#6b5440'; g.fillRect(-0.04, -1.05, 0.08, 1.05);
+  g.fillStyle = v ? '#c9b23a' : '#4a5e7a';
+  g.fillRect(-0.22, -1.38, 0.44, 0.34);
+  g.beginPath(); g.ellipse(0, -1.38, 0.22, 0.1, 0, Math.PI, 0); g.fill();
+  g.fillStyle = '#c8282c'; g.fillRect(0.18, -1.5, 0.04, 0.18);
+} };
 // --- ville --------------------------------------------------------------------------------
 // Réverbère d'autoroute urbaine : mât sur le muret, crosse qui avance au-dessus de la voie,
 // luminaire plat. La lampe elle-même est une source (glint « emit »), jamais noyée de nuit.
