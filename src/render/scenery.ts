@@ -142,8 +142,16 @@ export function sceneExtras(sc){
       (zone.rows || []).forEach((rw, ri) => {
         const a = Math.max(start + (rw.from || 0), travelled + 1.5), b = Math.min(start + ZL - (rw.to || 0), travelled + PROP_SPAN);
         for(let pos = Math.ceil(a / rw.every) * rw.every; pos < b; pos += rw.every){
-          (rw.sides || [-1, 1]).forEach(side => out.push({ dist: pos - travelled, side, offset: rw.lat, kind: rw.kind, seed: 0,
-            variant: (Math.round(pos / rw.every) + ri) % 2, scale: 1, yaw: 0, fixed: true }));
+          // `segment` : la rangée n'existe que par tronçons (une clôture s'arrête à un
+          // chemin, reprend plus loin), un tronçon sur `keep` en moyenne, d'un côté à la fois
+          (rw.sides || [-1, 1]).forEach(side => {
+            if(rw.segment){
+              const sn = Math.floor(pos / rw.segment);
+              if(zhash(sn * 2 + (side > 0 ? 1 : 0) + ri * 17) > rw.keep) return;
+            }
+            out.push({ dist: pos - travelled, side, offset: rw.lat, kind: rw.kind, seed: 0,
+            variant: (Math.round(pos / rw.every) + ri) % 2, scale: 1, yaw: 0, fixed: true });
+          });
         }
       });
       // panneaux à l'entrée de la zone, côté droit

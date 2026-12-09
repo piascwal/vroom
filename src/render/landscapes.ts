@@ -809,13 +809,20 @@ function building(g, rnd, A, o){
   const W = o.w * jag(rnd, 0.12), H = o.h * jag(rnd, 0.1), D = o.d * jag(rnd, 0.15), R = o.roof * W;
   const wall = o.wall || A.wall || '#cfc4b0', shade = o.wallShade || A.wallShade || hexLerp(wall, '#000000', 0.32);
   const roof = o.roofCol || A.roof || '#7a3b2a', roofShade = A.roofShade || hexLerp(roof, '#000000', 0.3);
-  const dx = D * 0.55, dy = D * 0.16;                      // fuite du pan latéral
+  // fuite du pan latéral : presque horizontale. Avec l'œil à hauteur d'homme et la maison
+  // en retrait, le pied du mur du fond ne remonte quasiment pas ; une fuite plus marquée
+  // décollait l'arrière de la maison du sol.
+  const dx = D * 0.5, dy = D * 0.025;
   groundShadow(g, A, W * 0.6 + dx * 0.5, H * 0.6);
   // pan latéral, à l'ombre
   g.fillStyle = shade;
   g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2 + dx, -dy); g.lineTo(W / 2 + dx, -H - dy); g.lineTo(W / 2, -H); g.closePath(); g.fill();
   // pignon
   g.fillStyle = wall; g.fillRect(-W / 2, -H, W, H);
+  // contact au sol : soubassement sombre et herbe qui mord sur le pied des murs
+  g.fillStyle = 'rgba(0,0,0,0.28)';
+  g.fillRect(-W / 2, -0.35, W, 0.35);
+  g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2 + dx, -dy); g.lineTo(W / 2 + dx, -dy - 0.35); g.lineTo(W / 2, -0.35); g.closePath(); g.fill();
   g.beginPath(); g.moveTo(-W / 2, -H); g.lineTo(0, -H - R); g.lineTo(W / 2, -H); g.closePath(); g.fill();
   // lumière rasante à gauche
   g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(-W / 2, -H, W * 0.08, H);

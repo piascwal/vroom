@@ -175,12 +175,12 @@ export function buildF1(m: Materials): CockpitModel {
   const wheels: THREE.Group[] = [];
   for (const sd of [-1, 1]) {
     const wg = wheel(m);
-    wg.position.set(sd * 0.8, GROUND + 0.36, -1.95);
+    wg.position.set(sd * 0.76, GROUND + 0.36, -2.1);
     root.add(wg); wheels.push(wg);
-    const hub = new THREE.Vector3(sd * 0.6, GROUND + 0.38, -1.95);
-    root.add(strut(new THREE.Vector3(sd * 0.1, -0.55, -1.75), hub.clone().add(new THREE.Vector3(0, 0.07, 0.04)), 0.07, 0.022, m.carbon));
-    root.add(strut(new THREE.Vector3(sd * 0.1, -0.62, -2.25), hub.clone().add(new THREE.Vector3(0, 0.07, -0.04)), 0.07, 0.022, m.carbon));
-    root.add(strut(new THREE.Vector3(sd * 0.09, -0.68, -1.6), hub.clone().add(new THREE.Vector3(0, -0.1, 0)), 0.065, 0.02, m.carbon));
+    const hub = new THREE.Vector3(sd * 0.56, GROUND + 0.38, -2.1);
+    root.add(strut(new THREE.Vector3(sd * 0.1, -0.56, -1.9), hub.clone().add(new THREE.Vector3(0, 0.07, 0.04)), 0.07, 0.022, m.carbon));
+    root.add(strut(new THREE.Vector3(sd * 0.09, -0.62, -2.4), hub.clone().add(new THREE.Vector3(0, 0.07, -0.04)), 0.07, 0.022, m.carbon));
+    root.add(strut(new THREE.Vector3(sd * 0.09, -0.68, -1.75), hub.clone().add(new THREE.Vector3(0, -0.1, 0)), 0.065, 0.02, m.carbon));
     // rétroviseur sur le ponton
     const mirrorG = new THREE.Group();
     const housing = mesh(new RoundedBoxGeometry(0.2, 0.075, 0.06, 4, 0.03), paint);

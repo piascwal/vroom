@@ -12,6 +12,8 @@ import { traffic } from './traffic';
 import { easedStops, mix, rgba, verticalStrip } from './paint';
 import { drawVehicle } from './vehicles';
 
+const BUILDINGS = new Set(['house', 'barn', 'chalet', 'farmhouse', 'shack']);
+
 export function drawVision(speedKmh, throttle, running, dt, kick, curve){
   const W = visctx.canvas.width, H = visctx.canvas.height;
   const sc = SCENES[sceneState.currentSceneKey] || SCENES.nuit;
@@ -903,6 +905,11 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
     if(!pr.kind){
       const pal = pr.zone ? pr.zone.props : palette;
       pr.kind = pal[Math.floor(Math.random() * pal.length)];
+      // pas deux bâtiments collés du même côté : une maison a son jardin, ses arbres
+      if(BUILDINGS.has(pr.kind) && roadProps.some(o => o !== pr && o.side === pr.side && BUILDINGS.has(o.kind) && Math.abs(o.dist - pr.dist) < 32)){
+        const rest = pal.filter(k => !BUILDINGS.has(k));
+        pr.kind = rest.length ? rest[Math.floor(Math.random() * rest.length)] : pr.kind;
+      }
       pr.offset = propOffset(pr.kind);
       pr.yaw = propYaw(pr.kind, pr.side);
       pr.scale = propScale(pr.kind);
