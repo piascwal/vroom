@@ -9,6 +9,13 @@ const wanted = new URLSearchParams(location.search).get('rendu');
 
 const SCENES_3D: Record<string, () => Promise<{ createScene(): SceneSpec }>> = {
   montagne: () => import('./gl/scenes/mountain'),
+  circuit: () => import('./gl/scenes/circuit'),
+  desert: () => import('./gl/scenes/desert'),
+  nuit: () => import('./gl/scenes/night'),
+  ville: () => import('./gl/scenes/city'),
+  espace: () => import('./gl/scenes/space'),
+  orage: () => import('./gl/scenes/storm'),
+  pixel: () => import('./gl/scenes/pixel'),
   sunset: () => import('./gl/scenes/sunset'),
 };
 

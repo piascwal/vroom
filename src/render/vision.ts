@@ -48,6 +48,63 @@ function drawTraffic(sc, proj){
   });
 }
 
+// Foudre : tire l'éclair suivant (force, tracé, tonnerre) et fait retomber le flash
+function updateLightning(dt, W, vpY, running){
+  sceneState.lightningTimer -= dt;
+  if(sceneState.lightningTimer <= 0){
+    sceneState.lightningFlash = 0.55 + Math.random() * 0.35;
+    // tracé : une descente en zigzag jusqu'à l'horizon, et deux ou trois branches
+    const bx = W * (0.12 + Math.random() * 0.76), main = [[bx, 0]];
+    let px = bx, py = 0;
+    while(py < vpY * 0.98){ py += vpY * (0.04 + Math.random() * 0.06); px += (Math.random() - 0.5) * W * 0.05; main.push([px, Math.min(py, vpY)]); }
+    const paths = [main];
+    for(let k = 0; k < 2 + Math.floor(Math.random() * 2); k++){
+      const st = main[1 + Math.floor(Math.random() * (main.length - 3))], br = [st];
+      let qx = st[0], qy = st[1], dirx = Math.random() < 0.5 ? -1 : 1;
+      for(let j = 0; j < 4 + Math.floor(Math.random() * 4); j++){ qy += vpY * (0.03 + Math.random() * 0.04); qx += dirx * W * (0.01 + Math.random() * 0.03); br.push([qx, qy]); }
+      paths.push(br);
+    }
+    sceneState.lightningBolt = { x: bx, paths, life: 0.28 };
+    // le tonnerre suit l'éclair, plus ou moins vite selon la distance de la foudre
+    if(running) spawnThunder(0.25 + Math.random() * 2.2, sceneState.lightningFlash);
+    sceneState.lightningTimer = 4 + Math.random() * 9;
+  }
+  sceneState.lightningFlash = Math.max(0, sceneState.lightningFlash - dt * 4.5);
+}
+
+// Ramène le canevas à une grille de gros pixels aux couleurs franches (monde en blocs)
+function pixelateCanvas(sc, W, H){
+  // le canevas est dimensionné en pixels CSS (resizeVisionCanvas), pas en pixels physiques :
+  // multiplier par la densité d'écran doublait la taille des blocs sur un téléphone
+  // Grille strictement régulière : on arrondit au bloc supérieur et on agrandit d'un facteur
+  // entier, quitte à déborder du cadre d'un bloc. Avec un arrondi au plus proche, un écran de
+  // 1366 px de large mêlait des blocs de 4, 5 et 6 pixels : la grille tremblait.
+  const f = sc.pixelate;
+  const pw = Math.max(1, Math.ceil(W / f)), ph = Math.max(1, Math.ceil(H / f));
+  if(!paintState.pixelBuf) paintState.pixelBuf = document.createElement('canvas');
+  if(paintState.pixelBuf.width !== pw || paintState.pixelBuf.height !== ph){ paintState.pixelBuf.width = pw; paintState.pixelBuf.height = ph; }
+  const pctx = paintState.pixelBuf.getContext('2d', { willReadFrequently: true });
+  pctx.imageSmoothingEnabled = false;        // au plus proche voisin dans les deux sens :
+  pctx.clearRect(0, 0, pw, ph);              // c'est ce qui donne des carrés nets plutôt
+  // échantillon pris au centre de chaque bloc et non dans son coin : un détail fin qui
+  // passe d'un bloc à l'autre clignote moins
+  pctx.drawImage(visionCanvas, f / 2, f / 2, pw * f, ph * f, 0, 0, pw, ph);   // qu'une mosaïque floue
+  // Couleurs ramenées à des paliers francs, comme dans un vrai pixel art : sans cela, les
+  // dégradés du ciel et du sol passaient d'un bloc à l'autre par nuances imperceptibles, et
+  // l'œil, qui cherche des arêtes nettes, lisait l'ensemble comme flou.
+  if(sc.posterize){
+    const id = pctx.getImageData(0, 0, pw, ph), px = id.data, q = sc.posterize;
+    for(let i = 0; i < px.length; i += 4){
+      px[i] = Math.round(px[i] / q) * q; px[i + 1] = Math.round(px[i + 1] / q) * q; px[i + 2] = Math.round(px[i + 2] / q) * q;
+    }
+    pctx.putImageData(id, 0, 0);
+  }
+  visctx.imageSmoothingEnabled = false;
+  visctx.clearRect(0, 0, W, H);
+  visctx.drawImage(paintState.pixelBuf, 0, 0, pw, ph, 0, 0, pw * f, ph * f);
+  visctx.imageSmoothingEnabled = true;
+}
+
 export function drawVision(speedKmh, throttle, running, dt, kick, curve){
   const W = visctx.canvas.width, H = visctx.canvas.height;
   const sc = SCENES[sceneState.currentSceneKey] || SCENES.nuit;
@@ -84,12 +141,17 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
   // Paysage en vraie 3D : la toile WebGL porte tout le décor, ce canevas-ci ne garde que les
   // véhicules, posés sur la même route puisque la caméra est la même.
   if(sc.world3d){
+    const focal = roadSlope * camNear / 4;
+    if(sc.lightning) updateLightning(dt, W, vpY, running);
+    const bolt = sc.lightning && sceneState.lightningBolt;
     const drawn = drawWorld3d(sceneState.currentSceneKey, {
-      width: W, height: H, focal: roadSlope * camNear / 4, eye: 4 * (H - vpY) / roadSlope, nearDist: camNear,
+      width: W, height: H, focal, eye: 4 * (H - vpY) / roadSlope, nearDist: camNear,
       bend: bendAt(0), heading: headingState.worldHeading * Math.PI / 180, travelled, time: performance.now() / 1000,
+      flash: bolt ? [sceneState.lightningFlash, (bolt.x - W / 2) / focal, Math.floor(bolt.x * 7) % 997] : undefined,
     }, visionCanvas);
     if(drawn){
       if(running) drawTraffic(sc, { half: roadHalfAt, center: roadCenterAt, row: rowY });
+      if(running && sc.pixelate) pixelateCanvas(sc, W, H);
       return;
     }
   } else leaveWorld3d();
@@ -1155,61 +1217,12 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
   if(!sc.pixelate) visctx.drawImage(getVignette(W, H, vpY), 0, 0);   // pas de dégradé flou sur un monde en blocs
 
   // --- pixellisation : dernière étape, elle s'applique à l'image finie ------------------
-  if(sc.pixelate){
-    // le canevas est dimensionné en pixels CSS (resizeVisionCanvas), pas en pixels physiques :
-    // multiplier par la densité d'écran doublait la taille des blocs sur un téléphone
-    // Grille strictement régulière : on arrondit au bloc supérieur et on agrandit d'un facteur
-    // entier, quitte à déborder du cadre d'un bloc. Avec un arrondi au plus proche, un écran de
-    // 1366 px de large mêlait des blocs de 4, 5 et 6 pixels : la grille tremblait.
-    const f = sc.pixelate;
-    const pw = Math.max(1, Math.ceil(W / f)), ph = Math.max(1, Math.ceil(H / f));
-    if(!paintState.pixelBuf) paintState.pixelBuf = document.createElement('canvas');
-    if(paintState.pixelBuf.width !== pw || paintState.pixelBuf.height !== ph){ paintState.pixelBuf.width = pw; paintState.pixelBuf.height = ph; }
-    const pctx = paintState.pixelBuf.getContext('2d', { willReadFrequently: true });
-    pctx.imageSmoothingEnabled = false;        // au plus proche voisin dans les deux sens :
-    pctx.clearRect(0, 0, pw, ph);              // c'est ce qui donne des carrés nets plutôt
-    // échantillon pris au centre de chaque bloc et non dans son coin : un détail fin qui
-    // passe d'un bloc à l'autre clignote moins
-    pctx.drawImage(visionCanvas, f / 2, f / 2, pw * f, ph * f, 0, 0, pw, ph);   // qu'une mosaïque floue
-    // Couleurs ramenées à des paliers francs, comme dans un vrai pixel art : sans cela, les
-    // dégradés du ciel et du sol passaient d'un bloc à l'autre par nuances imperceptibles, et
-    // l'œil, qui cherche des arêtes nettes, lisait l'ensemble comme flou.
-    if(sc.posterize){
-      const id = pctx.getImageData(0, 0, pw, ph), px = id.data, q = sc.posterize;
-      for(let i = 0; i < px.length; i += 4){
-        px[i] = Math.round(px[i] / q) * q; px[i + 1] = Math.round(px[i + 1] / q) * q; px[i + 2] = Math.round(px[i + 2] / q) * q;
-      }
-      pctx.putImageData(id, 0, 0);
-    }
-    visctx.imageSmoothingEnabled = false;
-    visctx.clearRect(0, 0, W, H);
-    visctx.drawImage(paintState.pixelBuf, 0, 0, pw, ph, 0, 0, pw * f, ph * f);
-    visctx.imageSmoothingEnabled = true;
-  }
+  if(sc.pixelate) pixelateCanvas(sc, W, H);
 
   // --- éclairs (orage) : un flash bref sur toute la scène --------------------------------
   if(sc.lightning){
-    sceneState.lightningTimer -= dt;
-    if(sceneState.lightningTimer <= 0){
-      sceneState.lightningFlash = 0.55 + Math.random() * 0.35;
-      // tracé : une descente en zigzag jusqu'à l'horizon, et deux ou trois branches
-      const bx = W * (0.12 + Math.random() * 0.76), main = [[bx, 0]];
-      let px = bx, py = 0;
-      while(py < vpY * 0.98){ py += vpY * (0.04 + Math.random() * 0.06); px += (Math.random() - 0.5) * W * 0.05; main.push([px, Math.min(py, vpY)]); }
-      const paths = [main];
-      for(let k = 0; k < 2 + Math.floor(Math.random() * 2); k++){
-        const st = main[1 + Math.floor(Math.random() * (main.length - 3))], br = [st];
-        let qx = st[0], qy = st[1], dirx = Math.random() < 0.5 ? -1 : 1;
-        for(let j = 0; j < 4 + Math.floor(Math.random() * 4); j++){ qy += vpY * (0.03 + Math.random() * 0.04); qx += dirx * W * (0.01 + Math.random() * 0.03); br.push([qx, qy]); }
-        paths.push(br);
-      }
-      sceneState.lightningBolt = { x: bx, paths, life: 0.28 };
-      // le tonnerre suit l'éclair, plus ou moins vite selon la distance de la foudre
-      if(running) spawnThunder(0.25 + Math.random() * 2.2, sceneState.lightningFlash);
-      sceneState.lightningTimer = 4 + Math.random() * 9;
-    }
+    updateLightning(dt, W, vpY, running);
     if(sceneState.lightningFlash > 0){
-      sceneState.lightningFlash = Math.max(0, sceneState.lightningFlash - dt * 4.5);
       visctx.fillStyle = `rgba(210,225,245,${sceneState.lightningFlash * 0.5})`;
       visctx.fillRect(0, 0, W, H);
     }
