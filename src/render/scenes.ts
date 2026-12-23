@@ -11,6 +11,7 @@ import { panoSpace } from './space';
 // d'horizon et une brume. La géométrie de la route, elle, est commune.
 export const SCENES = {
   nuit: {
+    world3d: true,      // rendue en WebGL (gl/scenes/night.ts) ; tout ce qui suit est le repli en 2D
     name: 'Nuit', horizon: 0.38,
     sky: ['#03050b', '#081020', '#142038', '#24324e'], ground: '#0a0d0c',
     road: ['#1b1e23', '#0c0e11'], edge: 'rgba(222,226,232,0.78)', dash: 'rgba(228,230,236,0.78)',
@@ -103,6 +104,7 @@ export const SCENES = {
     },
   },
   desert: {
+    world3d: true,      // rendue en WebGL (gl/scenes/desert.ts) ; tout ce qui suit est le repli en 2D
     name: 'Désert', horizon: 0.40,
     sky: ['#2659a6', '#5f9bd2', '#b9d3e4', '#efe4cc'], ground: '#d3aa70',
     road: ['#6a645b', '#3b3731'], edge: 'rgba(246,244,236,0.9)', dash: 'rgba(238,190,64,0.92)',
@@ -133,6 +135,7 @@ export const SCENES = {
     },
   },
   circuit: {
+    world3d: true,      // rendue en WebGL (gl/scenes/circuit.ts) ; tout ce qui suit est le repli en 2D
     name: 'Circuit F1', horizon: 0.37,
     sky: ['#2b68b2', '#78aedb', '#d3e5f2'], ground: '#4a8a3c',
     road: ['#4a4e55', '#26282d'], edge: 'rgba(255,255,255,0.92)', dash: null,
@@ -168,6 +171,7 @@ export const SCENES = {
     },
   },
   ville: {
+    world3d: true,      // rendue en WebGL (gl/scenes/city.ts) ; tout ce qui suit est le repli en 2D
     name: 'Ville de nuit', horizon: 0.36,
     sky: ['#04050b', '#0c0b1a', '#22172f', '#4a2539', '#7a3b3a'], ground: '#0b0c11',
     road: ['#25282e', '#101216'], edge: 'rgba(236,236,240,0.72)', dash: 'rgba(240,226,176,0.78)',
@@ -195,6 +199,7 @@ export const SCENES = {
     },
   },
   espace: {
+    world3d: true,      // rendue en WebGL (gl/scenes/space.ts) ; tout ce qui suit est le repli en 2D
     name: 'Espace', sky: ['#010208', '#03050f', '#070a1a'], ground: null,
     road: ['rgba(30,46,72,0.86)', 'rgba(12,18,32,0.94)'], edge: 'rgba(110,215,255,0.95)',
     dash: 'rgba(140,235,255,0.55)',
@@ -212,6 +217,7 @@ export const SCENES = {
   // bois, rocher) : c'est le vocabulaire du jeu de blocs, pas les personnages d'un jeu en
   // particulier.
   pixel: {
+    world3d: true,      // rendue en WebGL (gl/scenes/pixel.ts) ; `pixelate` y vaut pour les véhicules, le reste est le repli en 2D
     name: 'Pixel World', sky: ['#4d9bec', '#a9d6fb'], ground: '#5aa54a',
     road: ['#9a9a9a', '#6f6f6f'], edge: 'rgba(196,196,196,0.9)', dash: 'rgba(232,232,232,0.95)',
     // pas de traînées de vitesse : des traits d'un pixel, une fois pixellisés, ne font que
@@ -224,6 +230,7 @@ export const SCENES = {
     foliage: ['#57a83c', '#489231'], propDark: '#6b4a28', propStone: '#8f8f8f', trunk: '#6b4a28',
   },
   orage: {
+    world3d: true,      // rendue en WebGL (gl/scenes/storm.ts) ; hormis `lightning`, tout ce qui suit est le repli en 2D
     name: 'Orage', horizon: 0.38,
     sky: ['#14171d', '#232830', '#353c46', '#4f5862', '#6a737c'], ground: '#1f2823',
     road: ['#3a4048', '#15181c'], edge: 'rgba(214,220,228,0.72)', dash: 'rgba(222,228,236,0.75)',

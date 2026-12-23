@@ -1,5 +1,6 @@
 // Feuillages en touffes : pins parasols, cyprès, buissons et herbes. Même format que plants.ts.
 import { seededRandom } from '../../audio/engine-wave';
+import { PLANT_FLOATS } from './plants';
 
 type V = [number, number, number];
 type Rnd = () => number;
@@ -83,6 +84,21 @@ export function cypressGeometry(variant: number): Float32Array {
   return new Float32Array(out);
 }
 
+export const POPLAR_HALF_WIDTH = 0.17;
+
+/** Peuplier d'Italie : haute colonne de feuillage, plus large et plus lâche qu'un cyprès. */
+export function poplarGeometry(variant: number): Float32Array {
+  const rnd = seededRandom(6101 + variant * 71), out: number[] = [], girth = 0.105 + 0.015 * rnd(), turn = rnd() * 6.28;
+  limb(out, [0, 0, 0], [0, 0.30, 0], 0.013, 0.010, 0.6);
+  for (let k = 0; k < 620; k++) {
+    const t = Math.pow(rnd(), 0.9), a = rnd() * 6.283, profile = Math.pow(Math.min(1, t / 0.30), 0.6) * Math.pow(1 - t, 0.55) * 1.25;
+    const lump = 0.82 + 0.22 * Math.sin(a * 2 + t * 21 + turn) + 0.16 * Math.sin(a * 3 - t * 37 + turn), r = girth * profile * lump * (0.62 + 0.42 * rnd());
+    const p: V = [Math.cos(a) * r, 0.09 + 0.87 * t, Math.sin(a) * r];
+    clump(out, rnd, p, [Math.cos(a), 0.45, Math.sin(a)], 0.022 + 0.016 * rnd() * (1 - t * 0.5), 1.5, 0.30 + 0.70 * Math.min(1, lump * (r / (girth * profile + 0.001)) * 1.1));
+  }
+  return new Float32Array(out);
+}
+
 export const SHRUB_HALF_WIDTH = 0.80;
 
 /** Buisson bas : quelques dômes posés au sol. */
@@ -95,6 +111,38 @@ export function shrubGeometry(variant: number): Float32Array {
     clump(out, rnd, p, [Math.cos(a) * q + x, u + 0.1, Math.sin(a) * q + z], 0.075 + 0.05 * rnd(), 1, 0.25 + 0.75 * p[1]);
   }
   return new Float32Array(out);
+}
+
+export const OAK_HALF_WIDTH = 0.46;
+
+/** Chêne : tronc court, houppier large et rond fait de dômes inégaux. */
+export function oakGeometry(variant: number): Float32Array {
+  const rnd = seededRandom(9109 + variant * 61), out: number[] = [], fork: V = [(rnd() - 0.5) * 0.04, 0.26, (rnd() - 0.5) * 0.04];
+  limb(out, [0, 0, 0], fork, 0.034, 0.025, 0.6);
+  const domes: { c: V; r: number }[] = [{ c: [0, 0.70, 0], r: 0.24 }];
+  for (let i = 0; i < 13; i++) {
+    const a = i * 2.4 + rnd() * 0.8, t = (i + rnd()) / 13, d = 0.27 * Math.sin(Math.PI * (0.30 + 0.62 * t)) * (0.85 + 0.3 * rnd());
+    domes.push({ c: [Math.cos(a) * d, 0.40 + 0.42 * t, Math.sin(a) * d], r: 0.115 + 0.055 * rnd() });
+  }
+  for (const { c, r } of domes) {
+    limb(out, fork, [c[0] * 0.8, c[1] - r * 0.3, c[2] * 0.8], 0.012, 0.003, 0.35);
+    for (let k = 0; k < 2300 * r * r + 16; k++) {
+      const u = rnd() * 1.7 - 0.7, a = rnd() * 6.283, q = Math.sqrt(1 - u * u), deep = 0.72 + 0.4 * rnd();
+      const p: V = [c[0] + Math.cos(a) * q * r * deep, c[1] + u * r * deep * 0.9, c[2] + Math.sin(a) * q * r * deep];
+      const n: V = [Math.cos(a) * q + p[0] * 2.2, u + (p[1] - 0.6) * 1.6, Math.sin(a) * q + p[2] * 2.2];
+      clump(out, rnd, p, n, 0.034 + 0.022 * rnd(), 1, (0.25 + 0.75 * (u + 0.7) / 1.7) * (0.55 + 0.45 * Math.min(1, p[1] / 0.75)));
+    }
+  }
+  return new Float32Array(out);
+}
+
+/** Déplace les coordonnées de texture vers une case d'un atlas ; l'écorce (u > 1) est laissée telle quelle. */
+export function moveUv(geometry: Float32Array, u0: number, uSize: number, v0: number, vSize: number): Float32Array {
+  for (let i = 6; i < geometry.length; i += PLANT_FLOATS) {
+    if (geometry[i] > 1.5) continue;
+    geometry[i] = u0 + geometry[i] * uSize; geometry[i + 1] = v0 + geometry[i + 1] * vSize;
+  }
+  return geometry;
 }
 
 /** Touffe d'herbe : trois plans croisés, bien plus large que haute. */
