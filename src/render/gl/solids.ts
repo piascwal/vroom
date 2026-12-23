@@ -36,3 +36,25 @@ export function wire(out: number[], a: P3, b: P3): void {
     v(a, -1); v(a, 1); v(b, 1); v(a, -1); v(b, 1); v(b, -1);
   }
 }
+
+/** Surface fermée et lisse : `at` déforme la sphère unité, découpée en `n` parallèles et `m` méridiens. */
+export function blob(n: number, m: number, at: (direction: P3) => P3): Float32Array {
+  const point = (i: number, j: number): P3 => {
+    const t = i / n * Math.PI, f = (j % m) / m * Math.PI * 2;
+    return at([Math.sin(t) * Math.cos(f), Math.cos(t), Math.sin(t) * Math.sin(f)]);
+  };
+  const normal = (i: number, j: number): number[] => {
+    if (i === 0 || i === n) return [0, i ? -1 : 1, 0];
+    const a = point(i - 1, j), b = point(i + 1, j), c = point(i, j + m - 1), d = point(i, j + 1);
+    const u = b.map((v, k) => v - a[k]), v = d.map((w, k) => w - c[k]);
+    const w = [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]], l = Math.hypot(...w) || 1;
+    return w.map(k => k / l);
+  };
+  const grid = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m }, (_, j) => [...point(i, j), ...normal(i, j)]));
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+    const k = (j + 1) % m;
+    out.push(...grid[i][j], ...grid[i + 1][j], ...grid[i + 1][k], ...grid[i][j], ...grid[i + 1][k], ...grid[i][k]);
+  }
+  return new Float32Array(out);
+}

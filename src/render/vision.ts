@@ -27,7 +27,7 @@ function drawTraffic(sc, proj){
     const carH = v.height * pxPerMetre;
     const cx = proj.center(tt) + v.lane * half;
     const groundY = proj.row(tt);
-    const fade = Math.min(1, 0.25 + tt * 3);
+    const fade = sc.inkOutline ? 1 : Math.min(1, 0.25 + tt * 3);   // un trait ne se dessine pas autour d'un fantôme
     if(sc.wet){
       // reflets des feux arrière étirés sur le bitume mouillé, sous la voiture
       const lx = v.racing ? [0] : [-0.36, 0.36];
@@ -73,6 +73,23 @@ function updateLightning(dt, W, vpY, running){
 }
 
 // Ramène le canevas à une grille de gros pixels aux couleurs franches (monde en blocs)
+// Trait de dessin animé autour de ce que porte le canevas (les véhicules) : sa silhouette noire,
+// décalée tout autour, passe derrière lui.
+function inkOutline(px, W, H){
+  if(!traffic.length) return;
+  if(!paintState.inkBuf) paintState.inkBuf = document.createElement('canvas');
+  const buf = paintState.inkBuf, w = visionCanvas.width, h = visionCanvas.height;
+  if(buf.width !== w || buf.height !== h){ buf.width = w; buf.height = h; }
+  const ink = buf.getContext('2d');
+  ink.globalCompositeOperation = 'copy';
+  ink.drawImage(visionCanvas, 0, 0);
+  ink.globalCompositeOperation = 'source-in';
+  ink.fillStyle = '#1b1830'; ink.fillRect(0, 0, w, h);
+  visctx.globalCompositeOperation = 'destination-over';
+  for(let i = 0; i < 8; i++) visctx.drawImage(buf, Math.cos(i * Math.PI / 4) * px, Math.sin(i * Math.PI / 4) * px, W, H);
+  visctx.globalCompositeOperation = 'source-over';
+}
+
 function pixelateCanvas(sc, W, H){
   // le canevas est dimensionné en pixels CSS (resizeVisionCanvas), pas en pixels physiques :
   // multiplier par la densité d'écran doublait la taille des blocs sur un téléphone
@@ -152,6 +169,12 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
     if(drawn){
       if(running) drawTraffic(sc, { half: roadHalfAt, center: roadCenterAt, row: rowY });
       if(running && sc.pixelate) pixelateCanvas(sc, W, H);
+      if(running && sc.inkOutline) inkOutline(sc.inkOutline, W, H);
+      if(sc.trafficTint){                       // les véhicules prennent la couleur de l'eau
+        visctx.globalCompositeOperation = 'source-atop';
+        visctx.fillStyle = sc.trafficTint; visctx.fillRect(0, 0, W, H);
+        visctx.globalCompositeOperation = 'source-over';
+      }
       return;
     }
   } else leaveWorld3d();

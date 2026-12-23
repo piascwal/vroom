@@ -28,7 +28,7 @@ dans la voiture, passer par le site déployé.
 | `src/gps/` | `geo.ts` (vitesse GPS), `heading.ts` (cap et courbure), `geo-math.ts` (cap et distance entre deux points) |
 | `src/render/` | `gauges.ts` (compteurs), `gauge-bake.ts` (leurs matières, calculées une fois), `gauge-needle.ts` (inertie des aiguilles, calcul pur), `camera.ts`, `vision.ts` (la route, image par image), `scenes.ts` (les paysages), `scenery.ts`, `landscapes.ts`, `mesh3d.ts`, `space.ts`, `traffic.ts`, `vehicles.ts`, `sprites.ts`, `paint.ts` |
 | `src/render/gl/` | paysages en 3D (WebGL2), chargés à la demande par `vision3d.ts` : `world3d.ts` (la toile, la résolution adaptative), `road-scene.ts` (le moteur commun, décrit par une `SceneSpec`), `shaders.ts` (programmes communs et type `Look`), `plants.ts`, `foliage.ts` et `succulents.ts` (géométrie des plantes), `solids.ts` (briques pour les objets pleins), `noise.ts`, `gl-utils.ts` |
-| `src/render/gl/scenes/` | un paysage par trio de fichiers : `mountain.ts` (la `SceneSpec`), `mountain-look.ts` (matières et lumière), `mountain-terrain.ts` (relief et placement, calcul pur, testé) ; de même `sunset*`, `night*`, `desert*`, `circuit*`, `city*`, `space*`, `pixel*`, `storm*` ; partagés : `headlights.ts` (phares), `woodland.ts` (feuillages et balises de Nuit et Orage) |
+| `src/render/gl/scenes/` | un paysage par trio de fichiers : `mountain.ts` (la `SceneSpec`), `mountain-look.ts` (matières et lumière), `mountain-terrain.ts` (relief et placement, calcul pur, testé) ; de même `sunset*`, `night*`, `desert*`, `circuit*`, `city*`, `space*`, `pixel*`, `storm*`, `ocean*`, `cartoon*` ; partagés : `headlights.ts` (phares), `woodland.ts` (feuillages et balises de Nuit et Orage) |
 | `src/ui/` | `menus.ts`, `picker.ts` (sélecteur plein écran des moteurs et des paysages), `picker-layout.ts` (taille des tuiles, calcul pur), `controls.ts`, `debug.ts`, `workshop.ts` (atelier son), `dom.ts` |
 
 ## Trois règles
@@ -107,6 +107,16 @@ est figé : le champ `sun` de la `SceneSpec` doit rester le même.
 
 Pixel World n'a pas de panorama : son relief est un maillage de blocs, fourni par tranche
 (`terrain` dans la `SceneSpec`, briques dans `gl/voxels.ts`).
+
+Sous l'eau n'a pas de panorama : l'eau, la surface vue de dessous et les rais de lumière sont calculés
+dans `ocean-look.ts`, les coraux et les animaux viennent de `gl/reef.ts`. `swim` fait tourner un objet en
+rond en ondulant ; deux objets de même `tag` nagent ensemble, ce qui tient les bancs. `trafficTint`
+(scenes.ts) teinte les véhicules dessinés en 2D.
+
+Cartoon écrit ses couleurs telles qu'à l'écran, en deux aplats (ombre et lumière), sans `encode`. Les
+contours viennent d'`outline` : chaque objet est redessiné gonflé de quelques pixels et le shader n'en
+garde que l'envers, qui dépasse tout autour. Les volumes sont dans `gl/toons.ts` ; `inkOutline`
+(scenes.ts) cerne de même les véhicules dessinés en 2D.
 
 Orage ajoute la pluie (`rain`), le vent (`wind`) et l'éclair : `updateLightning` (vision.ts) en tire le
 moment, la force et le tonnerre, puis les passe aux shaders dans `uFlash`.
