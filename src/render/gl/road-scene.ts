@@ -13,7 +13,7 @@ import * as S from './shaders';
 export const CHUNK = 64;
 
 export interface PlantSpot { lat: number; y: number; s: number; h: number; variant: number; mirror: number; tone: number }
-export interface SolidSpot { lat: number; y: number; s: number; size: number; yaw: number }
+export interface SolidSpot { lat: number; y: number; s: number; size: number; yaw: number; tag?: number }
 
 /** Point lumineux : rayon en mètres, couleur, distance (m) à laquelle son éclat a diminué de moitié. */
 export interface GlowSpot { lat: number; y: number; s: number; size: number; tint: [number, number, number]; half: number }
@@ -383,7 +383,7 @@ export class RoadScene {
       const data: number[] = [];
       for (const c of visible) for (const p of c.solids[k]) {
         const z = zOf(c) + p.s;
-        if (z > -(o.behind ?? (o.shadow ? 20 : 0)) && z < o.range) data.push(p.lat, p.y, z, p.size, p.yaw, 0);
+        if (z > -(o.behind ?? (o.shadow ? 20 : 0)) && z < o.range) data.push(p.lat, p.y, z, p.size, p.yaw, p.tag ?? 0);
       }
       const { vao, instances } = this.solids[k];
       gl.bindVertexArray(vao);

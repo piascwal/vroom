@@ -4,7 +4,7 @@
 //   cwebp -q 90 -alpha_q 80 collines-nuit.png -o src/assets/collines-nuit.webp
 //
 // Mêmes repères que collines.mjs. La lune est celle de src/render/gl/scenes/night.ts.
-import { fbm, hash, noise, renderPanorama, sampler, smooth } from './commun.mjs';
+import { fbm, forest, hash, noise, renderPanorama, sampler, smooth } from './commun.mjs';
 
 const OUT = process.argv[2] || 'collines-nuit.png';
 const SIZE = 22000, N = 1536, CELL = SIZE / N;
@@ -21,21 +21,7 @@ for(let j = 0; j < N; j++) for(let i = 0; i < N; i++){
 const heightAt = sampler(H, N, SIZE);
 
 const woods = (x, y) => smooth(0.40, 0.52, fbm(x / 620, y / 620, 4, 171));
-let shape = 0;                                                     // 0 : pointe d'un sapin, 1 : couronne ronde
-function treeTop(x, y, h, r){
-  if(r > 7200) return 0;
-  const cell = 8.5, i0 = Math.floor(x / cell - 0.5), j0 = Math.floor(y / cell - 0.5), w = woods(x, y);
-  let top = 0;
-  if(w <= 0) return 0;
-  for(let j = j0; j <= j0 + 1; j++) for(let i = i0; i <= i0 + 1; i++){
-    if(hash(i, j, 301) > w * 0.92) continue;
-    const dx = x - (i + 0.2 + 0.6 * hash(i, j, 302)) * cell, dy = y - (j + 0.2 + 0.6 * hash(i, j, 303)) * cell, d = Math.hypot(dx, dy);
-    const round = hash(i, j, 305) < 0.4, height = 9 + 10 * hash(i, j, 304);
-    const v = round ? height * 0.75 * Math.sqrt(Math.max(0, 1 - (d / 5.6) ** 2)) : height * Math.max(0, 1 - d / 3.6);
-    if(v > top){ top = v; shape = round ? 1 : 0; }
-  }
-  return top * (0.8 + 0.4 * noise(x / 1.6, y / 1.6, 191));
-}
+const { treeTop, crown } = forest(woods);
 
 const MOON_RGB = [0.42, 0.58, 0.90], SKY_RGB = [0.050, 0.080, 0.150];
 function shade(x, y, h, r, out){
@@ -46,7 +32,7 @@ function shade(x, y, h, r, out){
   let c = [0.085, 0.095, 0.060], open = 1;
   const k = 0.7 + 0.6 * fbm(x / 70, y / 70, 3, 31), top = treeTop(x, y, h, r);
   if(top > 0){
-    c = shape ? [0.040, 0.048, 0.026] : [0.022, 0.032, 0.022];
+    c = crown() ? [0.040, 0.048, 0.026] : [0.022, 0.032, 0.022];
     open = 0.35 + 0.65 * Math.min(1, top / 14); ndl = 0.10 + 0.35 * open * noise(x / 2.4, y / 2.4, 197);
   } else if(woods(x, y) > 0.2) c = [0.03, 0.035, 0.025];
   // brume basse dans les creux, un peu plus claire sous la lune

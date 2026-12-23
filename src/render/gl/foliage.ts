@@ -84,6 +84,21 @@ export function cypressGeometry(variant: number): Float32Array {
   return new Float32Array(out);
 }
 
+export const POPLAR_HALF_WIDTH = 0.17;
+
+/** Peuplier d'Italie : haute colonne de feuillage, plus large et plus lâche qu'un cyprès. */
+export function poplarGeometry(variant: number): Float32Array {
+  const rnd = seededRandom(6101 + variant * 71), out: number[] = [], girth = 0.105 + 0.015 * rnd(), turn = rnd() * 6.28;
+  limb(out, [0, 0, 0], [0, 0.30, 0], 0.013, 0.010, 0.6);
+  for (let k = 0; k < 620; k++) {
+    const t = Math.pow(rnd(), 0.9), a = rnd() * 6.283, profile = Math.pow(Math.min(1, t / 0.30), 0.6) * Math.pow(1 - t, 0.55) * 1.25;
+    const lump = 0.82 + 0.22 * Math.sin(a * 2 + t * 21 + turn) + 0.16 * Math.sin(a * 3 - t * 37 + turn), r = girth * profile * lump * (0.62 + 0.42 * rnd());
+    const p: V = [Math.cos(a) * r, 0.09 + 0.87 * t, Math.sin(a) * r];
+    clump(out, rnd, p, [Math.cos(a), 0.45, Math.sin(a)], 0.022 + 0.016 * rnd() * (1 - t * 0.5), 1.5, 0.30 + 0.70 * Math.min(1, lump * (r / (girth * profile + 0.001)) * 1.1));
+  }
+  return new Float32Array(out);
+}
+
 export const SHRUB_HALF_WIDTH = 0.80;
 
 /** Buisson bas : quelques dômes posés au sol. */
