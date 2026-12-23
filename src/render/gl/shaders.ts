@@ -15,7 +15,7 @@ export interface Look {
   ground: string; road: string; solid: string;
   /** `vec4 leaf(vec2 uv, vec3 n, out float extra)` : matière d'une feuille ; `extra` est propre à la scène. */
   leaf: string;
-  /** `vec3 leafLight(vec3 albedo, vec3 n, float ao, float sh, float extra)` */
+  /** `vec3 leafLight(vec3 albedo, vec3 n, float ao, float sh, float extra)` ; le point éclairé est `gPos`. */
   leafLight: string;
   /** `vec3 glare(vec3 dir)` : éblouissement ajouté par-dessus toute l'image, si la scène en a un. */
   glare?: string;
@@ -44,6 +44,7 @@ const fragment = (look: Look): string => COMMON + look.light + /* glsl */ `
 uniform sampler2DShadow uShadow;
 uniform sampler2D uNoise;      // rg : pente, b : hauteur, a : grain
 out vec4 color;
+vec3 gPos;                      // point éclairé, pour les plantes (voir leafLight)
 vec3 encode(vec3 c) {
   c *= 0.72;
   c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
@@ -101,7 +102,8 @@ void main() {
   int c0 = max(c - 1, 0), c1 = min(c + 1, COLS - 1), r0 = max(r - 1, 0), r1 = min(r + 1, ROWS - 1);
   float gx = (at(c1, r).r - at(c0, r).r) / (uLats[c1] - uLats[c0]);
   float gz = (at(c, r1).r - at(c, r0).r) / (float(r1 - r0) * uGrid.z);
-  vPos = vec3(uLats[c], h.r, uGrid.x + float(r) * uGrid.z);
+  // aucun sommet derrière la voiture : les triangles qui la traversent passaient devant la route
+  vPos = vec3(uLats[c], h.r, max(uGrid.x + float(r) * uGrid.z, 0.2));
   vNormal = vec3(-gx, 1.0, -gz);
   vForest = h.g;
   gl_Position = project(vPos);
@@ -113,10 +115,10 @@ export const ROAD_VS = VERTEX + /* glsl */ `
 uniform vec3 uGrid;
 out vec3 vPos;
 void main() {
-  // bande de deux colonnes, resserrée près de la voiture
+  // bande de deux colonnes, resserrée près de la voiture ; un écran tout en hauteur voit jusqu'à 0,6 m
   int r = gl_VertexID / 2;
   float t = float(r) / 160.0;
-  vPos = vec3((gl_VertexID % 2 == 0 ? -4.75 : 4.75), 0.0, 1.0 + 640.0 * t * t);
+  vPos = vec3((gl_VertexID % 2 == 0 ? -4.75 : 4.75), 0.0, 0.3 + 640.0 * t * t);
   gl_Position = project(vPos);
 }`;
 
@@ -150,6 +152,7 @@ void main() {
   float a = clamp((t.a - 0.42) / max(fwidth(t.a), 0.05) + 0.5, 0.0, 1.0) * vFade;
   if (a < 0.05) discard;
   float d = length(vPos - vec3(0, uCam.y, 0));
+  gPos = vPos;
   vec3 c = leafLight(t.rgb * (0.75 + 0.5 * vTone), n, vAo, sunlight(vShade, 0.0), extra);
   color = vec4(encode(haze(c, d)), a);
 }`;
@@ -178,7 +181,7 @@ layout(location=5) in vec3 iKind;     // variante, miroir, teinte
 uniform float uChunkZ, uHalves[VARIANTS];
 uniform vec2 uFade;                   // distances de fondu avec la géométrie proche
 uniform highp sampler2DShadow uShadow;
-out vec2 vUv; out vec4 vTone; out float vDist; out vec3 vRight;
+out vec2 vUv; out vec4 vTone; out float vDist; out vec3 vRight; out vec3 vPos;
 float lit(vec3 p) {
   vec3 q = (uShadowMat * vec4(p, 1.0)).xyz;
   if (any(greaterThan(abs(q.xy - 0.5), vec2(0.47)))) return 1.0;
@@ -197,13 +200,13 @@ void main() {
   vUv = vec2((iKind.x + (iKind.y > 0.0 ? k.x : 1.0 - k.x)) / float(VARIANTS), k.y);
   float sh = lit(foot + vec3(0, (0.15 + 0.75 * k.y) * H, 0) + uSun * H * 0.24);
   vTone = vec4(iKind.z, fade, sh, iKind.y);
-  vDist = d;
+  vDist = d; vPos = p;
   gl_Position = project(p);
 }`;
 
 export const farFragment = (look: Look): string => fragment(look) + look.leafLight + /* glsl */ `
 uniform sampler2D uFarA, uFarB;
-in vec2 vUv; in vec4 vTone; in float vDist; in vec3 vRight;
+in vec2 vUv; in vec4 vTone; in float vDist; in vec3 vRight; in vec3 vPos;
 void main() {
   vec4 t = texture(uFarA, vUv);
   // le mip-map grignote la découpe : on la regonfle avec la distance
@@ -214,6 +217,7 @@ void main() {
   vec2 q = m.rg * 2.0 - 1.0; q.x *= vTone.w;
   vec3 n = normalize(vRight * q.x + vec3(0, q.y, 0) + vec3(-vRight.z, 0, vRight.x) * -sqrt(max(0.0, 1.0 - dot(q, q))));
   vec3 needles = t.rgb / max(t.a, 0.01); needles *= needles;
+  gPos = vPos;
   vec3 c = leafLight(needles * (0.75 + 0.5 * vTone.x), n, clamp(m.b, 0.0, 1.0), vTone.z, clamp(m.a, 0.0, 1.0));
   color = vec4(encode(haze(c, vDist)), a);
 }`;
@@ -284,3 +288,26 @@ void main() {
 export const FLAKE_FS = /* glsl */ `
 uniform vec3 uTint; in float vA; out vec4 color;
 void main() { float r = length(gl_PointCoord - 0.5) * 2.0; color = vec4(uTint, (1.0 - smoothstep(0.25, 1.0, r)) * vA); }`;
+
+// Points lumineux : catadioptres pris dans les phares, lampes. Un cœur net et un halo.
+export const GLOW_VS = VERTEX + /* glsl */ `
+layout(location=0) in vec4 aPlace;    // x, y, z, rayon (m)
+layout(location=1) in vec4 aTint;     // couleur, distance à laquelle l'éclat a diminué de moitié
+uniform float uPixel, uRange;
+out vec3 vTint; out float vCore;
+void main() {
+  gl_Position = project(aPlace.xyz);
+  float core = max(aPlace.w * uCam.x / aPlace.z / uPixel, 0.8);     // rayon du cœur, en pixels réels
+  gl_PointSize = clamp(core * 16.0, 10.0, 220.0);
+  vCore = core / gl_PointSize * 2.0;
+  float q = aPlace.z / aTint.w;
+  vTint = aTint.rgb / (1.0 + q * q) * smoothstep(uRange, uRange * 0.7, aPlace.z) * smoothstep(2.0, 5.0, aPlace.z);
+}`;
+export const GLOW_FS = /* glsl */ `
+in vec3 vTint; in float vCore; out vec4 color;
+void main() {
+  float r = length(gl_PointCoord - 0.5) * 2.0;
+  float halo = exp(-r * 6.0) * (1.0 - smoothstep(0.7, 1.0, r));
+  float core = 1.0 - smoothstep(vCore * 0.7, vCore * 1.5, r);
+  color = vec4(clamp(vTint * (halo * 0.55 + core), 0.0, 1.0) + min(vTint, 1.0) * core * 0.3, 1);
+}`;
