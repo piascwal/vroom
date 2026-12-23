@@ -211,6 +211,17 @@ export const SCENES = {
     foliage: ['#1a3550', '#12283c'], propDark: '#3fd0ff', propStone: '#25415c',
     pano(g, span, h){ panoSpace(g, span, h, { seed: 9 }); },
   },
+  lune: {
+    world3d: true,      // rendue en WebGL (gl/scenes/moon.ts) ; hormis `rovers` et `airless`, tout ce qui suit est le repli en 2D
+    name: 'Lune', horizon: 0.40, airless: true, rovers: true,
+    sky: ['#010103', '#020206', '#05060b'], ground: '#77736d',
+    road: ['#5d5a56', '#45423f'], edge: 'rgba(150,146,140,0.5)', dash: 'rgba(130,126,120,0.35)',
+    glow: '220,225,235', glowStrength: 0, particle: 'none', particleRGB: [200, 200, 200],
+    haze: null, decor: null, sun: null, carLight: 0.15,
+    props: ['rock'], nearSparse: 0.6, propsFar: ['rock'], farSparse: 0.7,
+    foliage: ['#6a6762', '#54514d'], propDark: '#3a3835', propStone: '#8a867f',
+    pano(g, span, h){ panoSpace(g, span, h, { seed: 21 }); },
+  },
   ocean: {
     world3d: true,      // rendue en WebGL (gl/scenes/ocean.ts) ; hormis `trafficTint`, tout ce qui suit est le repli en 2D
     name: 'Sous l\'eau', horizon: 0.38,

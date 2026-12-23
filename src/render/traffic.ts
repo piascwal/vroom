@@ -45,6 +45,16 @@ function spawnTraffic(ourKmh){
     });
     return;
   }
+  if((SCENES[sceneState.currentSceneKey] || {}).rovers){
+    // sur la Lune, une jeep lunaire, plus lente encore que le trafic ordinaire
+    traffic.push({
+      dist: 110 + Math.random() * 110, lane: (Math.random() < 0.7 ? 1 : -1) * (0.46 + Math.random() * 0.08),
+      speed: Math.max(8, Math.min(ourKmh - 15, ourKmh - (22 + Math.random() * 45))),
+      width: 2.1, height: 1.9, truck: false, rover: true, crew: Math.random() < 0.6 ? 2 : 1,
+      color: ['#d9b04a', '#c9ccd2', '#d8793a'][Math.floor(Math.random() * 3)],
+    });
+    return;
+  }
   const bright = (SCENES[sceneState.currentSceneKey] || {}).carColors, colors = bright || TRAFFIC_COLORS;
   traffic.push({
     dist: 110 + Math.random() * 110,                          // mètres devant nous

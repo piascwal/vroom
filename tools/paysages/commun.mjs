@@ -62,7 +62,7 @@ export const tone = c => { const x = c * 0.72; return clamp01((x * (2.51 * x + 0
 const srgb = c => c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
 
 /**
- * Rend l'horizon colonne par colonne, du plus proche au plus lointain, puis l'écrit en PNG.
+ * Rend l'horizon colonne par colonne, du plus proche au plus lointain, puis l'écrit en PNG (si `file`) et rend ses pixels.
  * `heightAt(x, y)` : altitude ; `treeTop(x, y, h, r)` : hauteur des arbres à ajouter ;
  * `shade(x, y, h, r, out)` : couleur linéaire. `lights` : lampes lointaines { x, y, h, rgb, size (px) }. `near` et `far` bornent le relief visible.
  */
@@ -104,7 +104,8 @@ export function renderPanorama(file, { heightAt, treeTop, shade, eye, near, far,
       for(let c = 0; c < 3; c++) acc[k + c] = Math.min(acc[k + 3], acc[k + c] + rgb[c] * g);
     }
   }
-  writePng(file, acc);
+  if(file) writePng(file, acc);
+  return acc;
 }
 
 /** `acc` : par pixel, somme de couleurs tonées (0..1) puis nombre d'échantillons ; 4 par pixel au plus. */
