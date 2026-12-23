@@ -108,9 +108,9 @@ export function renderPanorama(file, { heightAt, treeTop, shade, eye, near, far,
 }
 
 /** `acc` : par pixel, somme de couleurs tonées (0..1) puis nombre d'échantillons ; 4 par pixel au plus. */
-export function writePng(file, acc){
-  const raw = Buffer.alloc((PANO_W * 4 + 1) * PANO_H);
-  for(let y = 0; y < PANO_H; y++) for(let x = 0; x < PANO_W; x++){
+export function writePng(file, acc, height = PANO_H){
+  const raw = Buffer.alloc((PANO_W * 4 + 1) * height);
+  for(let y = 0; y < height; y++) for(let x = 0; x < PANO_W; x++){
     const k = (y * PANO_W + x) * 4, o = y * (PANO_W * 4 + 1) + 1 + x * 4, a = acc[k + 3];
     for(let c = 0; c < 3; c++) raw[o + c] = a ? Math.round(srgb(acc[k + c] / a) * 255) : 200;
     raw[o + 3] = Math.round(a / (SS * SS) * 255);
@@ -122,6 +122,6 @@ export function writePng(file, acc){
     const l = Buffer.alloc(4), e = Buffer.alloc(4); l.writeUInt32BE(data.length); e.writeUInt32BE((c ^ 0xffffffff) >>> 0);
     return Buffer.concat([l, b, e]);
   };
-  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(PANO_W, 0); ihdr.writeUInt32BE(PANO_H, 4); ihdr[8] = 8; ihdr[9] = 6;
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(PANO_W, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 6;
   writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level: 6 })), chunk('IEND', Buffer.alloc(0))]));
 }

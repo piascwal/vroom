@@ -199,6 +199,7 @@ export const SCENES = {
     },
   },
   espace: {
+    world3d: true,      // rendue en WebGL (gl/scenes/space.ts) ; tout ce qui suit est le repli en 2D
     name: 'Espace', sky: ['#010208', '#03050f', '#070a1a'], ground: null,
     road: ['rgba(30,46,72,0.86)', 'rgba(12,18,32,0.94)'], edge: 'rgba(110,215,255,0.95)',
     dash: 'rgba(140,235,255,0.55)',

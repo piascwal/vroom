@@ -7,19 +7,23 @@
 
 /** Ce qu'une scène apporte : des morceaux de GLSL insérés dans les programmes communs. */
 export interface Look {
-  /** Constantes SUN, SKY, HAZE (couleurs linéaires) et HAZE_DIST (mètres). */
+  /** Constantes SUN, SKY, HAZE (couleurs linéaires) et HAZE_DIST (mètres) ; `uPano`, `uHeading` et `uTime` y sont lisibles. */
   light: string;
   /** `vec3 skyColor(vec2 q, vec3 dir)` */
   sky: string;
-  /** Programmes de fragment complets du sol, de la route et des objets pleins. */
-  ground: string; road: string; solid: string;
+  /** Programmes de fragment complets du sol (s'il y en a un), de la route et des objets pleins. */
+  ground?: string; road: string; solid: string;
   /** `vec4 leaf(vec2 uv, vec3 n, out float extra)` : matière d'une feuille ; `extra` est propre à la scène. */
-  leaf: string;
+  leaf?: string;
   /** `vec3 leafLight(vec3 albedo, vec3 n, float ao, float sh, float extra)` ; le point éclairé est `gPos`. */
-  leafLight: string;
+  leafLight?: string;
   /** `vec3 glare(vec3 dir)` : éblouissement ajouté par-dessus toute l'image, si la scène en a un. */
   glare?: string;
 }
+
+// scènes sans plantes
+const NO_LEAF = 'vec4 leaf(vec2 uv, vec3 n, out float extra) { extra = 0.0; return vec4(0); }\n';
+const NO_LIGHT = 'vec3 leafLight(vec3 albedo, vec3 n, float ao, float sh, float extra) { return albedo; }\n';
 
 const COMMON = /* glsl */ `
 uniform vec4 uCam;      // focale (px), hauteur de l'œil (m), horizon (px depuis le haut), distance du bas de l'écran (m)
@@ -27,6 +31,7 @@ uniform vec3 uView;     // largeur, hauteur (px), courbure du virage au loin (px
 uniform vec3 uSun;      // direction du soleil dans le repère de la voiture
 uniform float uS;       // mètres parcourus, modulo 3072 (multiple de tous les motifs répétés)
 uniform mat4 uShadowMat;
+uniform float uTime;    // secondes
 `;
 
 const VERTEX = COMMON + /* glsl */ `
@@ -40,9 +45,13 @@ vec4 project(vec3 p) {
 }
 `;
 
-const fragment = (look: Look): string => COMMON + look.light + /* glsl */ `
-uniform sampler2DShadow uShadow;
+const fragment = (look: Look): string => COMMON + /* glsl */ `
 uniform sampler2D uNoise;      // rg : pente, b : hauteur, a : grain
+uniform sampler2D uPano;
+uniform vec2 uPanoState;       // opacité, hauteur angulaire de l'image (rad ; 0 : pas d'horizon à poser sur le ciel)
+uniform float uHeading, uPixel;
+` + look.light + /* glsl */ `
+uniform sampler2DShadow uShadow;
 out vec4 color;
 vec3 gPos;                      // point éclairé, pour les plantes (voir leafLight)
 vec3 encode(vec3 c) {
@@ -70,9 +79,6 @@ export const SKY_VS = /* glsl */ `
 void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1), 0.99999, 1); }`;
 
 export const skyFragment = (look: Look): string => fragment(look) + /* glsl */ `
-uniform sampler2D uPano;
-uniform vec2 uPanoState;       // opacité, hauteur angulaire de l'image (rad)
-uniform float uHeading, uTime, uPixel;
 ` + look.sky + /* glsl */ `
 void main() {
   vec2 px = vec2(gl_FragCoord.x, 0.0) * uPixel;
@@ -82,6 +88,7 @@ void main() {
   float az = atan(q.x) + uHeading, el = atan(q.y, sqrt(1.0 + q.x * q.x));
   vec3 sky = skyColor(q, dir);
   vec3 c = encode(sky);
+  if (uPanoState.y <= 0.0) { color = vec4(c, 1); return; }
   vec4 m = texture(uPano, vec2(az / 6.2831853 + 0.5, 1.0 - max(el, 0.0005) / uPanoState.y));
   float inside = step(el, uPanoState.y * 0.995);
   c = mix(c, m.rgb / max(m.a, 0.001), m.a * inside * uPanoState.x);
@@ -109,7 +116,7 @@ void main() {
   gl_Position = project(vPos);
 }`;
 
-export const groundFragment = (look: Look): string => fragment(look) + look.ground;
+export const groundFragment = (look: Look): string => fragment(look) + (look.ground ?? '');
 
 export const ROAD_VS = VERTEX + /* glsl */ `
 uniform vec3 uGrid;
@@ -148,10 +155,10 @@ void main() {
   gl_Position = project(vPos);
 }`;
 
-export const plantFragment = (look: Look): string => fragment(look) + look.leafLight + /* glsl */ `
+export const plantFragment = (look: Look): string => fragment(look) + (look.leafLight ?? NO_LIGHT) + /* glsl */ `
 uniform sampler2D uLeaf;
 in vec3 vPos; in vec3 vNormal; in vec2 vUv; in float vAo; in float vTone; in float vFade; in vec3 vShade;
-` + look.leaf + /* glsl */ `
+` + (look.leaf ?? NO_LEAF) + /* glsl */ `
 void main() {
   vec3 n = normalize(vNormal);
   float extra; vec4 t = leaf(vUv, n, extra);
@@ -173,7 +180,7 @@ export const bakeFragment = (look: Look): string => /* glsl */ `
 uniform sampler2D uLeaf;
 in vec3 vNormal; in vec2 vUv; in float vAo;
 layout(location=0) out vec4 oA; layout(location=1) out vec4 oB;
-` + look.leaf + /* glsl */ `
+` + (look.leaf ?? NO_LEAF) + /* glsl */ `
 void main() {
   vec3 n = normalize(vNormal);
   float extra; vec4 t = leaf(vUv, n, extra);
@@ -210,7 +217,7 @@ void main() {
   gl_Position = project(p);
 }`;
 
-export const farFragment = (look: Look): string => fragment(look) + look.leafLight + /* glsl */ `
+export const farFragment = (look: Look): string => fragment(look) + (look.leafLight ?? NO_LIGHT) + /* glsl */ `
 uniform sampler2D uFarA, uFarB;
 in vec2 vUv; in vec4 vTone; in float vDist; in vec3 vRight; in vec3 vPos;
 void main() {
@@ -249,9 +256,10 @@ export const SOLID_VS = VERTEX + /* glsl */ `
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNormal;
 layout(location=4) in vec4 iPlace; layout(location=5) in vec2 iTurn;
 uniform float uThin;                                  // fils : demi-épaisseur minimale, en pixels CSS
+uniform float uSpin;                                  // rotation sur soi-même (rad/s), propre à chaque objet selon son numéro
 out vec3 vPos; out vec3 vNormal; out vec3 vLocal; flat out float vTag;     // vTag : numéro libre de l'objet ; vLocal : position dans l'objet, avant rotation
 void main() {
-  float c = cos(iTurn.x), s = sin(iTurn.x);
+  float turn = iTurn.x + uTime * uSpin * (fract(iTurn.y * 0.381966) * 2.0 - 1.0), c = cos(turn), s = sin(turn);
   vec3 q = vec3(aPos.x * c + aPos.z * s, aPos.y, aPos.z * c - aPos.x * s);
   vNormal = vec3(aNormal.x * c + aNormal.z * s, aNormal.y, aNormal.z * c - aNormal.x * s);
   vPos = iPlace.xyz + q * iPlace.w;
@@ -271,9 +279,7 @@ void main() {
 }`;
 export const SOLID_SHADOW_FS = /* glsl */ `void main() {}`;
 
-export const glareFragment = (look: Look): string => fragment(look) + /* glsl */ `
-uniform float uPixel;
-` + look.glare + /* glsl */ `
+export const glareFragment = (look: Look): string => fragment(look) + look.glare + /* glsl */ `
 void main() {
   vec2 q = vec2(gl_FragCoord.x * uPixel - uView.x * 0.5, uCam.z - uView.y + gl_FragCoord.y * uPixel) / uCam.x;
   color = vec4(clamp(glare(normalize(vec3(q, 1.0))), 0.0, 1.0), 1);
@@ -282,7 +288,7 @@ void main() {
 // Particules (flocons, poussières), dans un volume qui se referme sur lui-même autour de la voiture
 export const FLAKE_VS = VERTEX + /* glsl */ `
 layout(location=0) in vec4 aSeed;
-uniform float uTime, uPixel, uFall;
+uniform float uPixel, uFall;
 out float vA;
 void main() {
   vec3 box = vec3(26, 9, 32);
