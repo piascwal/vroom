@@ -58,8 +58,8 @@ export function firGeometry(variant: number): Float32Array {
   return new Float32Array(out);
 }
 
-/** Une branche vue à plat. Rouge : clarté ; vert : neige ; opacité : découpe. */
-export function branchTexture(): HTMLCanvasElement {
+/** Une branche vue à plat, enneigée ou non. Rouge : clarté ; vert : neige ; opacité : découpe. */
+export function branchTexture(snowy = true): HTMLCanvasElement {
   const cv = document.createElement('canvas');
   cv.width = 512; cv.height = 1024;
   const g = cv.getContext('2d')!, rnd = seededRandom(4242);
@@ -96,10 +96,10 @@ export function branchTexture(): HTMLCanvasElement {
   }
   for (const t of twigs) {
     line(t.x, t.y, t.x + Math.sin(t.ang) * t.len, t.y - Math.cos(t.ang) * t.len, 5, ink(0.10, 0));
-    needles(t, 2.6, 0.85);
+    needles(t, snowy ? 2.6 : 1.8, 0.92);
   }
   // la neige s'accroche au dos des rameaux, par petits amas inégaux
-  for (const t of twigs) for (let d = t.len * 0.08; d < t.len; d += 3) {
+  if (snowy) for (const t of twigs) for (let d = t.len * 0.08; d < t.len; d += 3) {
     const load = Math.sin(d * 0.045 + t.x + t.y * 0.7) * 0.5 + 0.5;       // coulées et trous
     if (rnd() > load * 0.78) continue;
     const r = (3 + 11 * rnd() * load) * (1 - 0.35 * d / t.len), off = (rnd() - 0.5) * 15;

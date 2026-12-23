@@ -15,6 +15,9 @@ export const CHUNK = 64;
 export interface PlantSpot { lat: number; y: number; s: number; h: number; variant: number; mirror: number; tone: number }
 export interface SolidSpot { lat: number; y: number; s: number; size: number; yaw: number }
 
+/** Point lumineux : rayon en mètres, couleur, distance (m) à laquelle son éclat a diminué de moitié. */
+export interface GlowSpot { lat: number; y: number; s: number; size: number; tint: [number, number, number]; half: number }
+
 export interface SceneSpec {
   look: S.Look;
   /** Azimut (0 : droit devant au départ) et hauteur, en radians. Le panorama doit avoir le même soleil. */
@@ -35,6 +38,8 @@ export interface SceneSpec {
   solids: { mesh: Float32Array; range: number; shadow?: boolean; spotsOf(chunk: number): SolidSpot[] }[];
   /** Herbes du premier plan : une même touffe répétée, qui s'efface à `range` mètres. */
   grass?: { geometry: Float32Array; range: number; spotsOf(chunk: number): PlantSpot[] };
+  /** Catadioptres et lampes. */
+  glows?: { range: number; spotsOf(chunk: number): GlowSpot[] };
   /**
    * Boîte couverte par la carte d'ombres, vue du soleil : demi-largeur, demi-profondeur le long
    * des rayons, demi-hauteur `rise` (par défaut `half` ; bien moindre sous un soleil rasant) et
@@ -71,7 +76,7 @@ const PLANT_LAYOUT: [number, number][] = [[0, 3], [1, 3], [2, 2], [3, 1]];
 
 interface Mesh { vao: WebGLVertexArrayObject; instances: WebGLBuffer; count: number }
 interface Layer { vao: WebGLVertexArrayObject; buffer: WebGLBuffer }
-interface Chunk { index: number; plants: PlantSpot[]; solids: SolidSpot[][]; grass: number; far: Layer; near: Layer | null }
+interface Chunk { index: number; plants: PlantSpot[]; solids: SolidSpot[][]; glows: GlowSpot[]; grass: number; far: Layer; near: Layer | null }
 
 export class RoadScene {
   private readonly gl: GL;
@@ -79,6 +84,7 @@ export class RoadScene {
   private readonly plant: Program; private readonly far: Program; private readonly shadow: Program;
   private readonly solid: Program; private readonly solidShadow: Program; private readonly particle: Program;
   private readonly glare: Program | null;
+  private readonly glow: Program | null; private readonly glowVao: WebGLVertexArrayObject; private readonly glowBuffer: WebGLBuffer;
   private readonly empty: WebGLVertexArrayObject;
   private readonly groundVao: WebGLVertexArrayObject; private readonly groundCount: number;
   private readonly heights: WebGLTexture;
@@ -108,6 +114,10 @@ export class RoadScene {
     this.solidShadow = makeProgram(gl, S.SOLID_SHADOW_VS, S.SOLID_SHADOW_FS);
     this.particle = makeProgram(gl, S.FLAKE_VS, S.FLAKE_FS);
     this.glare = look.glare ? makeProgram(gl, S.SKY_VS, S.glareFragment(look)) : null;
+    this.glow = spec.glows ? makeProgram(gl, S.GLOW_VS, S.GLOW_FS) : null;
+    this.glowVao = gl.createVertexArray()!; this.glowBuffer = gl.createBuffer()!;
+    gl.bindVertexArray(this.glowVao);
+    bindFloats(gl, this.glowBuffer, [[0, 4], [1, 4]]);
     this.empty = gl.createVertexArray()!;
 
     // --- relief : un maillage fixe, dont les hauteurs sont lues dans une texture tournante
@@ -295,7 +305,7 @@ export class RoadScene {
         bindFloats(gl, near.buffer, [[4, 4], [5, 3]], 1);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tufts.flatMap(t => [t.lat, t.y, t.s, t.h, t.mirror, t.tone, 1])), gl.DYNAMIC_DRAW);
       }
-      this.chunks.set(i, { index: i, plants, solids: this.spec.solids.map(o => o.spotsOf(i)), far, near, grass });
+      this.chunks.set(i, { index: i, plants, solids: this.spec.solids.map(o => o.spotsOf(i)), glows: this.spec.glows?.spotsOf(i) ?? [], far, near, grass });
     }
     for (const c of spare) for (const l of [c.far, c.near]) if (l) { gl.deleteVertexArray(l.vao); gl.deleteBuffer(l.buffer); }
   }
@@ -464,9 +474,26 @@ export class RoadScene {
     gl.uniform1f(sky.u('uPixel'), view.width / pixelWidth);
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    // particules
     gl.enable(gl.BLEND);
-    const particle = use(this.particle), pixel = view.width / pixelWidth;
+    const pixel = view.width / pixelWidth;
+    // points lumineux
+    if (this.glow && spec.glows) {
+      const { range } = spec.glows, data: number[] = [];
+      for (const c of visible) for (const g of c.glows) {
+        const z = zOf(c) + g.s;
+        if (z > 2 && z < range) data.push(g.lat, g.y, z, g.size, ...g.tint, g.half);
+      }
+      const glow = use(this.glow);
+      gl.uniform1f(glow.u('uPixel'), pixel); gl.uniform1f(glow.u('uRange'), range);
+      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ZERO, gl.ONE);
+      gl.bindVertexArray(this.glowVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.glowBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.POINTS, 0, data.length / 8);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    }
+    // particules
+    const particle = use(this.particle);
     gl.uniform1f(particle.u('uTime'), view.time % 3600); gl.uniform1f(particle.u('uPixel'), pixel);
     gl.uniform1f(particle.u('uFall'), spec.particles.fall); gl.uniform3fv(particle.u('uTint'), spec.particles.tint);
     gl.bindVertexArray(this.particleVao);

@@ -11,6 +11,7 @@ import { panoSpace } from './space';
 // d'horizon et une brume. La géométrie de la route, elle, est commune.
 export const SCENES = {
   nuit: {
+    world3d: true,      // rendue en WebGL (gl/scenes/night.ts) ; tout ce qui suit est le repli en 2D
     name: 'Nuit', horizon: 0.38,
     sky: ['#03050b', '#081020', '#142038', '#24324e'], ground: '#0a0d0c',
     road: ['#1b1e23', '#0c0e11'], edge: 'rgba(222,226,232,0.78)', dash: 'rgba(228,230,236,0.78)',

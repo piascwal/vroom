@@ -28,7 +28,7 @@ dans la voiture, passer par le site déployé.
 | `src/gps/` | `geo.ts` (vitesse GPS), `heading.ts` (cap et courbure), `geo-math.ts` (cap et distance entre deux points) |
 | `src/render/` | `gauges.ts` (compteurs), `camera.ts`, `vision.ts` (la route, image par image), `scenes.ts` (les paysages), `scenery.ts`, `landscapes.ts`, `mesh3d.ts`, `space.ts`, `traffic.ts`, `vehicles.ts`, `sprites.ts`, `paint.ts` |
 | `src/render/gl/` | paysages en 3D (WebGL2), chargés à la demande par `vision3d.ts` : `world3d.ts` (la toile, la résolution adaptative), `road-scene.ts` (le moteur commun, décrit par une `SceneSpec`), `shaders.ts` (programmes communs et type `Look`), `plants.ts` et `foliage.ts` (géométrie des plantes), `noise.ts`, `gl-utils.ts` |
-| `src/render/gl/scenes/` | un paysage par trio de fichiers : `mountain.ts` (la `SceneSpec`), `mountain-look.ts` (matières et lumière), `mountain-terrain.ts` (relief et placement, calcul pur, testé) ; de même `sunset*` |
+| `src/render/gl/scenes/` | un paysage par trio de fichiers : `mountain.ts` (la `SceneSpec`), `mountain-look.ts` (matières et lumière), `mountain-terrain.ts` (relief et placement, calcul pur, testé) ; de même `sunset*`, `night*` |
 | `src/ui/` | `menus.ts`, `controls.ts`, `debug.ts`, `workshop.ts` (atelier son), `dom.ts` |
 
 ## Trois règles
@@ -72,7 +72,8 @@ Pour ajouter un paysage : écrire sa `SceneSpec` dans `src/render/gl/scenes/`, l
 
 Les horizons (`src/assets/*.webp`) sont calculés d'avance par les scripts de `tools/paysages/` :
 `massif.mjs` pour Montagne (relief érodé par l'eau, neige selon la pente), `collines.mjs` pour
-Coucher de soleil (champs, bosquets, brume à contre-jour), `commun.mjs` pour le rendu. Le soleil y
+Coucher de soleil (champs, bosquets, brume à contre-jour), `nuit.mjs` pour Nuit (collines boisées,
+hameaux éclairés), `commun.mjs` pour le rendu. Le soleil y
 est figé : le champ `sun` de la `SceneSpec` doit rester le même.
 
 ## Typage

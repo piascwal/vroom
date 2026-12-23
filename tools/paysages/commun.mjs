@@ -41,9 +41,9 @@ const srgb = c => c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.
 /**
  * Rend l'horizon colonne par colonne, du plus proche au plus lointain, puis l'écrit en PNG.
  * `heightAt(x, y)` : altitude ; `treeTop(x, y, h, r)` : hauteur des arbres à ajouter ;
- * `shade(x, y, h, r, out)` : couleur linéaire. `near` et `far` bornent le relief visible.
+ * `shade(x, y, h, r, out)` : couleur linéaire. `lights` : lampes lointaines { x, y, h, rgb, size (px) }. `near` et `far` bornent le relief visible.
  */
-export function renderPanorama(file, { heightAt, treeTop, shade, eye, near, far }){
+export function renderPanorama(file, { heightAt, treeTop, shade, eye, near, far, lights = [] }){
   const W2 = PANO_W * SS, H2 = PANO_H * SS, radPerPx = Math.PI * 2 / W2;
   const acc = new Float32Array(PANO_W * PANO_H * 4), col = [0, 0, 0];
   for(let cx = 0; cx < W2; cx++){
@@ -66,6 +66,19 @@ export function renderPanorama(file, { heightAt, treeTop, shade, eye, near, far 
         filled = Math.max(filled, last);
       }
       pr = r; ph = h; pa = a;
+    }
+  }
+  for(const { x, y, h, rgb, size } of lights){
+    const r = Math.hypot(x, y), el = Math.atan2(h - eye, r);
+    let hidden = false;
+    for(let d = near; d < r - 60 && !hidden; d += 12) hidden = Math.atan2(heightAt(x / r * d, y / r * d) + treeTop(x / r * d, y / r * d, 0, d) - eye, d) > el;
+    if(hidden) continue;
+    const u = (Math.atan2(x, y) + Math.PI) / radPerPx / SS, v = PANO_H - el / radPerPx / SS, R = Math.ceil(size * 4);
+    for(let j = -R; j <= R; j++) for(let i = -R; i <= R; i++){
+      const px = Math.floor(u) + i, py = Math.floor(v) + j;
+      if(px < 0 || px >= PANO_W || py < 0 || py >= PANO_H) continue;
+      const k = (py * PANO_W + px) * 4, g = Math.exp(-(((px + 0.5 - u) ** 2 + (py + 0.5 - v) ** 2) / (size * size))) * acc[k + 3];
+      for(let c = 0; c < 3; c++) acc[k + c] = Math.min(acc[k + 3], acc[k + c] + rgb[c] * g);
     }
   }
   writePng(file, acc);
