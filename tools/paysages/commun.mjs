@@ -58,7 +58,7 @@ export function forest(woods, share = 0.4){
 }
 
 // même courbe que `encode` dans src/render/gl/shaders.ts
-const tone = c => { const x = c * 0.72; return clamp01((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)); };
+export const tone = c => { const x = c * 0.72; return clamp01((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)); };
 const srgb = c => c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
 
 /**
@@ -107,7 +107,8 @@ export function renderPanorama(file, { heightAt, treeTop, shade, eye, near, far,
   writePng(file, acc);
 }
 
-function writePng(file, acc){
+/** `acc` : par pixel, somme de couleurs tonées (0..1) puis nombre d'échantillons ; 4 par pixel au plus. */
+export function writePng(file, acc){
   const raw = Buffer.alloc((PANO_W * 4 + 1) * PANO_H);
   for(let y = 0; y < PANO_H; y++) for(let x = 0; x < PANO_W; x++){
     const k = (y * PANO_W + x) * 4, o = y * (PANO_W * 4 + 1) + 1 + x * 4, a = acc[k + 3];

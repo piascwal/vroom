@@ -171,6 +171,7 @@ export const SCENES = {
     },
   },
   ville: {
+    world3d: true,      // rendue en WebGL (gl/scenes/city.ts) ; tout ce qui suit est le repli en 2D
     name: 'Ville de nuit', horizon: 0.36,
     sky: ['#04050b', '#0c0b1a', '#22172f', '#4a2539', '#7a3b3a'], ground: '#0b0c11',
     road: ['#25282e', '#101216'], edge: 'rgba(236,236,240,0.72)', dash: 'rgba(240,226,176,0.78)',
