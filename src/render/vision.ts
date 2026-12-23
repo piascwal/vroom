@@ -27,7 +27,7 @@ function drawTraffic(sc, proj){
     const carH = v.height * pxPerMetre;
     const cx = proj.center(tt) + v.lane * half;
     const groundY = proj.row(tt);
-    const fade = sc.inkOutline ? 1 : Math.min(1, 0.25 + tt * 3);   // un trait ne se dessine pas autour d'un fantôme
+    const fade = sc.inkOutline || sc.airless ? 1 : Math.min(1, 0.25 + tt * 3);   // ni sans air, ni cerné d'un trait, rien ne s'efface au loin
     if(sc.wet){
       // reflets des feux arrière étirés sur le bitume mouillé, sous la voiture
       const lx = v.racing ? [0] : [-0.36, 0.36];

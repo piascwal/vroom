@@ -164,6 +164,49 @@ function drawShip(ctx, v, cx, gy, w, lamp){
   ctx.restore();
 }
 
+// Jeep lunaire vue de l'arrière : roues grillagées, châssis doré, équipage de dos, antenne en ombrelle.
+// Le soleil vient de la gauche, sans air pour adoucir l'ombre.
+function drawRover(ctx, v, cx, groundY, w){
+  const k = w / 2.1, X = m => cx + m * k, Y = m => groundY - m * k, line = m => Math.max(0.7, m * k);
+  ctx.fillStyle = 'rgba(0,0,0,0.80)';
+  ctx.beginPath(); ctx.ellipse(X(0.35), groundY, 1.25 * k, Math.max(0.6, 0.10 * k), 0, 0, Math.PI * 2); ctx.fill();
+  const lit = (x0, x1, a, b) => { const g = ctx.createLinearGradient(X(x0), 0, X(x1), 0); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+  // châssis et sacoches sous feuille dorée
+  ctx.fillStyle = '#26262a'; ctx.fillRect(X(-0.80), Y(0.52), 1.60 * k, line(0.10));
+  ctx.fillStyle = lit(-0.62, 0.62, shade(v.color, 0.18), shade(v.color, -0.62));
+  boxPath(ctx, X(-0.62), Y(1.02), 1.24 * k, 0.52 * k, 0.05 * k); ctx.fill();
+  if(w > 14){
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = line(0.02);
+    [-0.2, 0.2].forEach(m => { ctx.beginPath(); ctx.moveTo(X(m), Y(1.0)); ctx.lineTo(X(m), Y(0.52)); ctx.stroke(); });
+    ctx.fillStyle = 'rgba(255,240,200,0.35)'; ctx.fillRect(X(-0.60), Y(1.02), 1.20 * k, line(0.03));
+  }
+  // équipage : sacs dorsaux blancs et casques
+  (v.crew === 2 ? [-0.34, 0.34] : [-0.34]).forEach(m => {
+    ctx.fillStyle = lit(m - 0.24, m + 0.24, '#f4f4f2', '#55565c');
+    boxPath(ctx, X(m - 0.23), Y(1.56), 0.46 * k, 0.60 * k, 0.07 * k); ctx.fill();
+    ctx.fillStyle = lit(m - 0.16, m + 0.16, '#ffffff', '#5c5d64');
+    ctx.beginPath(); ctx.arc(X(m), Y(1.68), 0.165 * k, 0, Math.PI * 2); ctx.fill();
+  });
+  // antenne
+  ctx.strokeStyle = '#c4c6cc'; ctx.lineWidth = line(0.03);
+  ctx.beginPath(); ctx.moveTo(X(0.72), Y(0.95)); ctx.lineTo(X(0.72), Y(2.05)); ctx.stroke();
+  ctx.fillStyle = lit(0.42, 1.02, '#f0f0ee', '#6a6b72');
+  ctx.beginPath(); ctx.moveTo(X(0.40), Y(2.22)); ctx.quadraticCurveTo(X(0.72), Y(1.88), X(1.04), Y(2.22)); ctx.closePath(); ctx.fill();
+  // roues grillagées et garde-boue
+  [-0.86, 0.86].forEach(m => {
+    ctx.fillStyle = lit(m - 0.17, m + 0.17, '#9a9ca2', '#2a2b2f');
+    boxPath(ctx, X(m - 0.17), Y(0.80), 0.34 * k, 0.80 * k, 0.09 * k); ctx.fill();
+    if(w > 14){
+      ctx.strokeStyle = 'rgba(20,20,24,0.65)'; ctx.lineWidth = line(0.022);
+      for(let y = 0.08; y < 0.78; y += 0.14){ ctx.beginPath(); ctx.moveTo(X(m - 0.16), Y(y + 0.05)); ctx.lineTo(X(m), Y(y)); ctx.lineTo(X(m + 0.16), Y(y + 0.05)); ctx.stroke(); }
+    }
+    ctx.fillStyle = shade(v.color, -0.15); ctx.fillRect(X(m - 0.20), Y(0.88), 0.40 * k, line(0.07));
+  });
+  // catadioptres
+  ctx.fillStyle = 'rgba(255,70,50,0.9)';
+  [-0.56, 0.46].forEach(m => ctx.fillRect(X(m), Y(0.68), line(0.10), line(0.06)));
+}
+
 export function drawVehicle(ctx, v, cx, groundY, w, h, fade, lamp){
   const half = w / 2;
   const detail = w > 14;          // en dessous, les petits détails ne font que du bruit
@@ -180,6 +223,12 @@ export function drawVehicle(ctx, v, cx, groundY, w, h, fade, lamp){
 
   if(v.ship){
     drawShip(ctx, v, cx, groundY, w, lamp);
+    ctx.restore();
+    return;
+  }
+
+  if(v.rover){
+    drawRover(ctx, v, cx, groundY, w);
     ctx.restore();
     return;
   }

@@ -545,7 +545,7 @@ export function updateAmbience(dt, speedKmh, throttle, rpmRatio, running, profil
   if(windGustTimer <= 0){ windGustTarget = Math.random() * 2 - 1; windGustTimer = 0.6 + Math.random() * 1.8; }
   windGust += (windGustTarget - windGust) * Math.min(1, dt * 1.2);
   const still = sc.particle === 'snow' ? 0.035 : sc.particle === 'rain' ? 0.03 : 0;
-  const wind = sc.space ? 0 : (v * v * 0.075 + still) * (1 + windGust * 0.22);
+  const wind = sc.space || sc.airless ? 0 : (v * v * 0.075 + still) * (1 + windGust * 0.22);
   windFilters.forEach((f, i) => f.frequency.setTargetAtTime((380 + v * 650) * (1 + windGust * (i ? 0.10 : -0.10)), now, 0.3));
   windGain.gain.setTargetAtTime(on ? wind : 0, now, 0.25);
 

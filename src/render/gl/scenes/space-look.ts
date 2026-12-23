@@ -3,6 +3,7 @@
 // anneaux et la galaxie viennent d'un atlas (tools/paysages/planetes.mjs). La même fonction sert
 // au reflet dans le verre de la piste.
 import type { Look } from '../shaders';
+import { STARS } from './stars';
 
 export const SPACE_LOOK: Look = {
   light: /* glsl */ `
@@ -100,16 +101,7 @@ vec3 halo(vec3 d) {
 }
 `,
 
-  sky: /* glsl */ `
-vec3 stars(vec2 sphere, float cell, float share, float px, float seed) {
-  vec2 g = sphere / cell, id = floor(g), at = vec2(hash(id + seed), hash(id + seed + 7.3)) * 0.7 + 0.15;
-  float r = hash(id + seed + 3.1), m = hash(id + seed + 11.7);
-  if (r > share) return vec3(0);
-  float d = length((g - id - at) * cell * vec2(cos(sphere.y), 1.0)) / px, power = 0.10 + 0.9 * pow(m, 6.0), t = hash(id + seed + 5.0);
-  vec3 hue = t < 0.5 ? mix(vec3(0.66, 0.80, 1.2), vec3(1), t * 2.0) : mix(vec3(1), vec3(1.25, 0.86, 0.56), t * 2.0 - 1.0);
-  return hue * power * (exp(-d * d / (0.7 + 1.2 * power)) + 0.06 * power * exp(-d * 0.42));
-}
-// étoiles filantes : au plus une par tranche de 3 s, un trait bref qui s'éteint
+  sky: STARS + /* glsl */ `// étoiles filantes : au plus une par tranche de 3 s, un trait bref qui s'éteint
 vec3 meteor(vec2 q, float px) {
   float slot = floor(uTime / 3.0), t = fract(uTime / 3.0) * 3.0, r = hash(vec2(slot, 3.0)), life = 0.5 + 0.6 * hash(vec2(slot, 5.0));
   if (r > 0.7 || t > life) return vec3(0);
