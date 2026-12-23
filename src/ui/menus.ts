@@ -8,27 +8,13 @@ import { SCENES } from '../render/scenes';
 import { farProps, roadProps } from '../render/scenery';
 import { asteroids, bakeAsteroids, spaceBodies, startPlanetBaking } from '../render/space';
 import { traffic } from '../render/traffic';
+import { actionTile, closePicker, initPicker, markSelected, sceneTile } from './picker';
 import { LAST_ENGINE_STORE, renderEngineList, selectEngine } from '../engine/user-engines';
 
 export const engineDropdown = document.getElementById('engineDropdown');
-const engineBtn = document.getElementById('engineBtn');
-const enginePanel = document.getElementById('enginePanel');
 export const engineBtnLabel = document.getElementById('engineBtnLabel');
-const sceneBtn = document.getElementById('sceneBtn');
-const scenePanel = document.getElementById('scenePanel');
 const sceneBtnLabel = document.getElementById('sceneBtnLabel');
 
-// deux boutons indépendants : ouvrir l'un ferme l'autre, un clic ailleurs ferme les deux
-export function closeMenus(){
-  enginePanel.hidden = true; engineBtn.classList.remove('open');
-  scenePanel.hidden = true; sceneBtn.classList.remove('open');
-}
-function toggleMenu(btn, panel){
-  const opening = panel.hidden;
-  closeMenus();
-  panel.hidden = !opening;
-  btn.classList.toggle('open', opening);
-}
 export const rupteurBtn = document.getElementById('rupteurBtn');
 export const antilagBtn = document.getElementById('antilagBtn');
 export const nitroBtn = document.getElementById('nitroBtn');
@@ -44,7 +30,7 @@ export const fillGas = document.getElementById('fillGas');
 export const fillBrake = document.getElementById('fillBrake');
 const cruiseBtn = document.getElementById('cruiseBtn');
 
-// --- choix du paysage : bouton et panneau propres, indépendants du moteur ---------------
+// --- choix du paysage : indépendant du moteur -----------------------------------------
 const sceneDropdown = document.getElementById('sceneDropdown');
 
 function selectScene(key){
@@ -68,17 +54,23 @@ function selectScene(key){
   farProps.forEach(pr => { pr.kind = null; });
   traffic.length = 0;   // on ne double pas un camion sur une piste spatiale
   headingState.sunBearing = null;                            // le soleil se refixe au cap courant
-  sceneDropdown.querySelectorAll('.engine-option').forEach(el => {
-    el.classList.toggle('selected', el.dataset.key === key);
-  });
+  markSelected('scene', key);
   sceneBtnLabel.textContent = SCENES[key].name;
-  closeMenus();
+  closePicker();
   try{ localStorage.setItem('vroomScene', key); }catch(e){}
 }
 // ambiance sonore (roulement, vent, pluie, tonnerre) : dans une vraie voiture, la route et
 // l'air font déjà ce bruit-là — on doit pouvoir ne garder que le moteur
-const ambienceRow = document.createElement('button');
-const paintAmbience = () => { ambienceRow.textContent = 'Ambiance sonore : ' + (synthState.ambienceOn ? 'activée' : 'coupée'); };
+const ambience = actionTile('Ambiance sonore', () => {
+  synthState.ambienceOn = !synthState.ambienceOn;
+  paintAmbience();
+  try{ localStorage.setItem('vroomAmbience', synthState.ambienceOn ? '1' : '0'); }catch(e){}
+});
+ambience.main.insertAdjacentHTML('beforeend', '<span class="pick-switch"></span>');
+function paintAmbience(){
+  ambience.tile.classList.toggle('on', synthState.ambienceOn);
+  ambience.main.setAttribute('aria-pressed', String(synthState.ambienceOn));
+}
 
 // --- afficher / masquer le tableau de bord : la route occupe déjà tout l'écran derrière -
 const gaugeToggle = document.getElementById('gaugeToggle');
@@ -102,28 +94,11 @@ export function initMenus(){
   }catch(e){}
   engineBtnLabel.textContent = ENGINES[drive.currentEngineKey].name;
 
-  Object.keys(SCENES).forEach(key => {
-    const row = document.createElement('div');
-    row.className = 'engine-option' + (key === sceneState.currentSceneKey ? ' selected' : '');
-    row.dataset.key = key;
-    row.textContent = SCENES[key].name;
-    row.addEventListener('click', () => selectScene(key));
-    sceneDropdown.appendChild(row);
-  });
-  ambienceRow.type = 'button';
-  ambienceRow.className = 'menu-action';
+  Object.keys(SCENES).forEach(key => sceneDropdown.appendChild(sceneTile(key, SCENES[key], () => selectScene(key))));
+  markSelected('scene', sceneState.currentSceneKey);
   paintAmbience();
-  ambienceRow.addEventListener('click', () => {
-    synthState.ambienceOn = !synthState.ambienceOn;
-    paintAmbience();
-    try{ localStorage.setItem('vroomAmbience', synthState.ambienceOn ? '1' : '0'); }catch(e){}
-  });
-  scenePanel.appendChild(ambienceRow);
-  engineBtn.addEventListener('click', e => { e.stopPropagation(); toggleMenu(engineBtn, enginePanel); });
-  sceneBtn.addEventListener('click', e => { e.stopPropagation(); toggleMenu(sceneBtn, scenePanel); });
-  enginePanel.addEventListener('click', e => e.stopPropagation());
-  scenePanel.addEventListener('click', e => e.stopPropagation());
-  document.addEventListener('click', closeMenus);
+  sceneDropdown.appendChild(ambience.tile);
+  initPicker();
 
   try{
     const saved = localStorage.getItem('vroomScene');

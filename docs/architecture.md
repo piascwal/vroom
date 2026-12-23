@@ -29,7 +29,7 @@ dans la voiture, passer par le site déployé.
 | `src/render/` | `gauges.ts` (compteurs), `gauge-bake.ts` (leurs matières, calculées une fois), `gauge-needle.ts` (inertie des aiguilles, calcul pur), `camera.ts`, `vision.ts` (la route, image par image), `scenes.ts` (les paysages), `scenery.ts`, `landscapes.ts`, `mesh3d.ts`, `space.ts`, `traffic.ts`, `vehicles.ts`, `sprites.ts`, `paint.ts` |
 | `src/render/gl/` | paysages en 3D (WebGL2), chargés à la demande par `vision3d.ts` : `world3d.ts` (la toile, la résolution adaptative), `road-scene.ts` (le moteur commun, décrit par une `SceneSpec`), `shaders.ts` (programmes communs et type `Look`), `plants.ts`, `foliage.ts` et `succulents.ts` (géométrie des plantes), `solids.ts` (briques pour les objets pleins), `noise.ts`, `gl-utils.ts` |
 | `src/render/gl/scenes/` | un paysage par trio de fichiers : `mountain.ts` (la `SceneSpec`), `mountain-look.ts` (matières et lumière), `mountain-terrain.ts` (relief et placement, calcul pur, testé) ; de même `sunset*`, `night*`, `desert*`, `circuit*`, `city*`, `space*`, `pixel*`, `storm*` ; partagés : `headlights.ts` (phares), `woodland.ts` (feuillages et balises de Nuit et Orage) |
-| `src/ui/` | `menus.ts`, `controls.ts`, `debug.ts`, `workshop.ts` (atelier son), `dom.ts` |
+| `src/ui/` | `menus.ts`, `picker.ts` (sélecteur plein écran des moteurs et des paysages), `picker-layout.ts` (taille des tuiles, calcul pur), `controls.ts`, `debug.ts`, `workshop.ts` (atelier son), `dom.ts` |
 
 ## Trois règles
 
@@ -73,6 +73,13 @@ image ne fait que superposer ces calques et tourner l'aiguille, et rien si elle 
 La lumière vient toujours d'en haut à gauche (`SHADOW`). L'aiguille est un ressort amorti
 (`gauge-needle.ts`) ; elle balaye l'échelle à l'allumage, à l'arrêt seulement.
 
+## Le sélecteur de moteur et de paysage
+
+Les deux boutons du bas ouvrent le même écran (`picker.ts`), qui cache la route : de grandes
+tuiles, un appui pour choisir et revenir. `layoutTiles` cherche le nombre de colonnes qui rend les
+tuiles les plus grandes sans défilement, et ne fait défiler que si elles passeraient sous une
+taille facile à toucher. Pas de balayage ni de petites cibles : l'écran sert dans une voiture.
+
 ## Les paysages en 3D
 
 Une scène qui porte `world3d: true` dans `scenes.ts` est rendue en WebGL2, sans bibliothèque,
@@ -86,7 +93,9 @@ d'elle-même à son ancien dessin 2D. `?rendu=2d` force ce dessin, pour comparer
 `?rendu=3d` force la 3D même sans carte graphique.
 
 Pour ajouter un paysage : écrire sa `SceneSpec` dans `src/render/gl/scenes/`, l'inscrire dans
-`SCENES_3D` (`vision3d.ts`) et poser `world3d: true` dans `scenes.ts`.
+`SCENES_3D` (`vision3d.ts`), poser `world3d: true` dans `scenes.ts`, puis produire son image pour le
+sélecteur : `node tools/paysages/apercus.mjs <clé>` écrit `src/assets/apercus/<clé>.webp` (sans
+elle, la tuile montre un dégradé aux couleurs de la scène).
 
 Les horizons (`src/assets/*.webp`) sont calculés d'avance par les scripts de `tools/paysages/` :
 `massif.mjs` pour Montagne (relief érodé par l'eau, neige selon la pente), `collines.mjs` pour
