@@ -2,6 +2,7 @@
 import type { SceneSpec } from '../road-scene';
 import { FIR_HALF_WIDTH, branchTexture, firGeometry } from '../plants';
 import { OAK_HALF_WIDTH, SHRUB_HALF_WIDTH, foliageTexture, moveUv, oakGeometry, shrubGeometry, tuftGeometry } from '../foliage';
+import { box } from '../solids';
 import { NIGHT_LOOK } from './night-look';
 import { glowsOf, grassOf, groundHeight, plantsOf, postsOf, studsOf, woods } from './night-terrain';
 import hillsUrl from '../../../assets/collines-nuit.webp';
@@ -28,7 +29,7 @@ export function createScene(): SceneSpec {
     leafTexture: atlas,
     solids: [
       { mesh: postGeometry(), range: 260, shadow: true, spotsOf: postsOf },
-      { mesh: box(0.055, 0.03, 0.05), range: 70, spotsOf: studsOf },
+      { mesh: studGeometry(), range: 70, spotsOf: studsOf },
     ],
     grass: { geometry: grass(tuftGeometry()), range: 58, spotsOf: grassOf },
     glows: { range: 420, spotsOf: glowsOf },
@@ -47,15 +48,9 @@ function atlas(): HTMLCanvasElement {
   return cv;
 }
 
-/** Pavé posé au sol, demi-largeur, hauteur et demi-profondeur en mètres. */
-function box(w: number, h: number, d: number): Float32Array {
+function studGeometry(): Float32Array {
   const out: number[] = [];
-  const face = (n: number[], a: number[], b: number[], c: number[], e: number[]): void => { for (const v of [a, b, c, a, c, e]) out.push(...v, ...n); };
-  face([0, 0, -1], [-w, 0, -d], [w, 0, -d], [w, h, -d], [-w, h, -d]);
-  face([0, 0, 1], [-w, 0, d], [w, 0, d], [w, h, d], [-w, h, d]);
-  face([-1, 0, 0], [-w, 0, -d], [-w, 0, d], [-w, h, d], [-w, h, -d]);
-  face([1, 0, 0], [w, 0, -d], [w, 0, d], [w, h, d], [w, h, -d]);
-  face([0, 1, 0], [-w, h, -d], [w, h, -d], [w, h, d], [-w, h, d]);
+  box(out, [-0.055, 0.055], [0, 0.03], [-0.05, 0.05]);
   return new Float32Array(out);
 }
 

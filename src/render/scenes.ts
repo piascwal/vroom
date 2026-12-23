@@ -135,6 +135,7 @@ export const SCENES = {
     },
   },
   circuit: {
+    world3d: true,      // rendue en WebGL (gl/scenes/circuit.ts) ; tout ce qui suit est le repli en 2D
     name: 'Circuit F1', horizon: 0.37,
     sky: ['#2b68b2', '#78aedb', '#d3e5f2'], ground: '#4a8a3c',
     road: ['#4a4e55', '#26282d'], edge: 'rgba(255,255,255,0.92)', dash: null,

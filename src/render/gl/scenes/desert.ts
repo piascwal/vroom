@@ -3,6 +3,7 @@ import type { SceneSpec } from '../road-scene';
 import { rockGeometry } from '../plants';
 import { SHRUB_HALF_WIDTH, foliageTexture, shrubGeometry, tuftGeometry } from '../foliage';
 import { PEAR_HALF_WIDTH, SAGUARO_HALF_WIDTH, pricklyPearGeometry, saguaroGeometry } from '../succulents';
+import { bar, box, wire, type P3 } from '../solids';
 import { DESERT_LOOK } from './desert-look';
 import { POLE_EVERY, grassOf, groundHeight, pebblesOf, plantsOf, polesOf, rocksOf, wash } from './desert-terrain';
 import mesasUrl from '../../../assets/mesas.webp';
@@ -39,32 +40,18 @@ const ARM_Y = 7.9, WIRES = [-0.95, 0.95];
 
 function poleGeometry(): Float32Array {
   const out: number[] = [];
-  const quad = (a: number[], b: number[], c: number[], d: number[], n: number[]): void => { for (const v of [a, b, c, a, c, d]) out.push(...v, ...n); };
-  const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): void => {
-    quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [0, 0, -1]); quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]);
-    quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]); quad([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [1, 0, 0]);
-    quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], [0, 1, 0]); quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]);
-  };
-  const N = 10;
-  for (let i = 0; i < N; i++) {
-    const p = (k: number, y: number, r: number): number[] => { const a = k / N * Math.PI * 2; return [Math.cos(a) * r, y, Math.sin(a) * r, Math.cos(a), 0, Math.sin(a)]; };
-    out.push(...p(i, -1, 0.15), ...p(i + 1, -1, 0.15), ...p(i + 1, 8.5, 0.10), ...p(i, -1, 0.15), ...p(i + 1, 8.5, 0.10), ...p(i, 8.5, 0.10));
-  }
-  box(-1.15, 1.15, ARM_Y - 0.20, ARM_Y - 0.06, -0.17, -0.06);
-  for (const x of WIRES) box(x - 0.035, x + 0.035, ARM_Y - 0.06, ARM_Y + 0.08, -0.15, -0.08);
+  bar(out, [0, -1, 0], [0, 8.5, 0], 0.15, 0.10, 10);
+  box(out, [-1.15, 1.15], [ARM_Y - 0.20, ARM_Y - 0.06], [-0.17, -0.06]);
+  for (const x of WIRES) box(out, [x - 0.035, x + 0.035], [ARM_Y - 0.06, ARM_Y + 0.08], [-0.15, -0.08]);
   return new Float32Array(out);
 }
 
-/** Deux fils, du poteau au suivant, avec 0,9 m de flèche. Leur normale est leur travers (voir `thin`). */
+/** Deux fils, du poteau au suivant, avec 0,9 m de flèche. */
 function wireGeometry(): Float32Array {
   const out: number[] = [], N = 20;
-  for (const x of WIRES) for (let i = 0; i < N; i++) {
-    const at = (k: number): number[] => { const t = k / N; return [ARM_Y + 0.08 - 0.9 * 4 * t * (1 - t), t * POLE_EVERY - 0.11]; };
-    const [y0, z0] = at(i), [y1, z1] = at(i + 1);
-    // deux rubans en croix : jamais vus tous deux par la tranche
-    for (const [dx, dy] of [[1, 0], [0, 1]]) {
-      for (const [y, z, side] of [[y0, z0, -1], [y0, z0, 1], [y1, z1, 1], [y0, z0, -1], [y1, z1, 1], [y1, z1, -1]]) out.push(x, y, z, dx * side, dy * side, 0);
-    }
+  for (const x of WIRES) {
+    const at = (k: number): P3 => { const t = k / N; return [x, ARM_Y + 0.08 - 0.9 * 4 * t * (1 - t), t * POLE_EVERY - 0.11]; };
+    for (let i = 0; i < N; i++) wire(out, at(i), at(i + 1));
   }
   return new Float32Array(out);
 }

@@ -34,6 +34,29 @@ export const sampler = (map, n, size) => (x, y) => {
   return (map[k] * (1 - fx) + map[k + 1] * fx) * (1 - fy) + (map[k + n] * (1 - fx) + map[k + n + 1] * fx) * fy;
 };
 
+/**
+ * Forêt mêlée de sapins et de feuillus, de densité `woods(x, y)` 0..1. `treeTop` donne la hauteur
+ * des arbres en un point ; `crown` dit ensuite si ce point est sur une couronne ronde.
+ */
+export function forest(woods, share = 0.4){
+  let round = false;
+  const treeTop = (x, y, h, r) => {
+    if(r > 7200) return 0;
+    const cell = 8.5, i0 = Math.floor(x / cell - 0.5), j0 = Math.floor(y / cell - 0.5), w = woods(x, y);
+    let top = 0;
+    if(w <= 0) return 0;
+    for(let j = j0; j <= j0 + 1; j++) for(let i = i0; i <= i0 + 1; i++){
+      if(hash(i, j, 301) > w * 0.92) continue;
+      const dx = x - (i + 0.2 + 0.6 * hash(i, j, 302)) * cell, dy = y - (j + 0.2 + 0.6 * hash(i, j, 303)) * cell, d = Math.hypot(dx, dy);
+      const leafy = hash(i, j, 305) < share, height = 9 + 10 * hash(i, j, 304);
+      const v = leafy ? height * 0.75 * Math.sqrt(Math.max(0, 1 - (d / 5.6) ** 2)) : height * Math.max(0, 1 - d / 3.6);
+      if(v > top){ top = v; round = leafy; }
+    }
+    return top * (0.8 + 0.4 * noise(x / 1.6, y / 1.6, 191));
+  };
+  return { treeTop, crown: () => round };
+}
+
 // même courbe que `encode` dans src/render/gl/shaders.ts
 const tone = c => { const x = c * 0.72; return clamp01((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)); };
 const srgb = c => c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;

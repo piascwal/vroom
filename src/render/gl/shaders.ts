@@ -249,7 +249,7 @@ export const SOLID_VS = VERTEX + /* glsl */ `
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNormal;
 layout(location=4) in vec4 iPlace; layout(location=5) in vec2 iTurn;
 uniform float uThin;                                  // fils : demi-épaisseur minimale, en pixels CSS
-out vec3 vPos; out vec3 vNormal; out vec3 vLocal;     // vLocal : position dans l'objet, avant rotation
+out vec3 vPos; out vec3 vNormal; out vec3 vLocal; flat out float vTag;     // vTag : numéro libre de l'objet ; vLocal : position dans l'objet, avant rotation
 void main() {
   float c = cos(iTurn.x), s = sin(iTurn.x);
   vec3 q = vec3(aPos.x * c + aPos.z * s, aPos.y, aPos.z * c - aPos.x * s);
@@ -257,7 +257,7 @@ void main() {
   vPos = iPlace.xyz + q * iPlace.w;
   // la normale d'un fil est son travers : il garde ainsi une épaisseur visible, sans pointillés
   if (uThin > 0.0) vPos += vNormal * max(0.013, uThin * vPos.z / uCam.x);
-  vLocal = aPos;
+  vLocal = aPos; vTag = iTurn.y;
   gl_Position = project(vPos);
 }`;
 export const solidFragment = (look: Look): string => fragment(look) + look.solid;
