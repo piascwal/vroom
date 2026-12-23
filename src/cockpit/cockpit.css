@@ -238,7 +238,9 @@ body.gauges-hidden .cockpit{ display:none; }
 .gauges{ display:flex; justify-content:center; align-items:flex-end; gap:10px; }
 /* `flex:1 1 0` + `min-width:0` : sur un écran étroit les compteurs rétrécissent d'eux-mêmes
    au lieu de déborder de part et d'autre de la page. */
-canvas.gauge{ flex:1 1 0; min-width:0; width:100%; max-width:224px; height:auto; }
+/* `aspect-ratio` : la résolution du canevas suit sa taille affichée (gauges.ts), sa forme ne
+   doit donc dépendre que du CSS. */
+canvas.gauge{ flex:1 1 0; min-width:0; width:100%; max-width:224px; height:auto; aspect-ratio:1; }
 
 .readout-strip{ display:flex; justify-content:center; align-items:baseline; flex-wrap:wrap; gap:20px; text-align:center; flex-shrink:0; }
 .readout .l{ font-size:9px; letter-spacing:2px; color:var(--muted); text-transform:uppercase; text-shadow:0 1px 4px rgba(0,0,0,0.8); }
@@ -567,8 +569,13 @@ footer a{ color:var(--muted); text-decoration:underline; }
   /* min-height calé sur la pile de boutons (50 + 76 + 50 + marges) pour qu'elle reste
      entièrement cliquable même quand les panneaux de débug mangent l'écran */
   .cockpit{ flex:1; min-height:210px; gap:8px; padding-bottom:0; }
-  .gauges{ flex:1; min-height:0; gap:24px; }
-  canvas.gauge{ width:auto; height:auto; max-width:min(640px, 40vw); max-height:100%; }
+  /* le côté du cadran est borné par la largeur ET par la hauteur de la rangée, mesurée par
+     gauges.ts : borner la seule hauteur écrasait les compteurs en ovales sur un téléphone à
+     l'horizontale. `contain:size` : la rangée ne dépend pas de ce qu'elle contient. (L'unité
+     cqh ferait la même chose sans script, mais Chromium la résout à 0 en mode débug.) */
+  .gauges{ flex:1; min-height:0; gap:24px; contain:size; }
+  body.debug-on .gauges{ min-height:200px; }
+  canvas.gauge{ flex:none; width:min(604px, 40vw, var(--gauge-row, 50vh)); max-width:none; height:auto; }
   footer{ display:none; }
   .hint{ display:none; }
   #powerBtn{ width:76px; height:76px; }

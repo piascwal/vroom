@@ -1,11 +1,12 @@
 // @ts-nocheck — portage mécanique de moteur-sim.html, à typer module par module.
-import { debugState, headingState, synthState } from './state';
+import { debugState, headingState, sceneState, synthState } from './state';
 import { ENGINES } from '../engine/profiles';
 import { DEFAULT_GEAR_RATIOS } from '../engine/gearbox';
 import { physics, stepPhysics } from '../engine/transmission';
 import { updateAmbience, updateAudio } from '../audio/synth';
 import { spawnLimiterCut, spawnPop, spawnWhoosh } from '../audio/fx';
-import { drawGauge, rctx, sctx } from '../render/gauges';
+import { drawGauge, rpmGauge, spdGauge } from '../render/gauges';
+import { SCENES } from '../render/scenes';
 import { CURVE_FULL_RATE } from '../gps/heading';
 import { updateScenery } from '../render/scenery';
 import { updateTraffic } from '../render/traffic';
@@ -286,8 +287,9 @@ function loop(t){
 
   synthState.popFlash = Math.max(0, synthState.popFlash - dt * 3.2); // décroissance du flash visuel de pétarade
 
-  drawGauge(rctx, { value: displayRpm, max: Math.ceil(profile.maxRPM/1000)*1000, redlineStart: profile.redline, unitLabel:'tr/min', majorStep: 1000, isSpeed:false, flash: synthState.popFlash });
-  drawGauge(sctx, { value: physics.speed, max: 240, redlineStart: null, unitLabel:'km/h', majorStep: 20, isSpeed:true });
+  const gaugeCommon = { running: physics.running, sweep: physics.speed < 1, dt, scene: SCENES[sceneState.currentSceneKey] };
+  drawGauge(rpmGauge, { ...gaugeCommon, value: displayRpm, max: Math.ceil(profile.maxRPM/1000)*1000, redlineStart: profile.redline, majorStep: 1000, isSpeed:false, flash: synthState.popFlash });
+  drawGauge(spdGauge, { ...gaugeCommon, value: physics.speed, max: 240, redlineStart: null, majorStep: 20, isSpeed:true });
   drawVision(physics.speed, physics.throttle, physics.running, dt, nitroKickIntensity, headingState.roadCurve);
 
   // témoin de cap : en conduite réelle, il dit tout de suite si les virages ont une source

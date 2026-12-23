@@ -26,7 +26,7 @@ dans la voiture, passer par le site déployé.
 | `src/engine/` | `profiles.ts` (les moteurs), `gearbox.ts` (rapports, régime ⇄ vitesse), `transmission.ts` (pas de physique), `user-engines.ts` (moteurs enregistrés) |
 | `src/audio/` | `synth.ts` (graphe Web Audio, mise à jour par image), `engine-dsp.ts` (le moteur synthétisé combustion par combustion, calcul pur), `engine-processor.ts` (l'AudioWorklet qui le fait tourner), `engine-wave.ts` (ancienne table d'onde, gardée en appoint), `fx.ts` (pétarades, démarreur, nitro, tonnerre, tampons de bruit) |
 | `src/gps/` | `geo.ts` (vitesse GPS), `heading.ts` (cap et courbure), `geo-math.ts` (cap et distance entre deux points) |
-| `src/render/` | `gauges.ts` (compteurs), `camera.ts`, `vision.ts` (la route, image par image), `scenes.ts` (les paysages), `scenery.ts`, `landscapes.ts`, `mesh3d.ts`, `space.ts`, `traffic.ts`, `vehicles.ts`, `sprites.ts`, `paint.ts` |
+| `src/render/` | `gauges.ts` (compteurs), `gauge-bake.ts` (leurs matières, calculées une fois), `gauge-needle.ts` (inertie des aiguilles, calcul pur), `camera.ts`, `vision.ts` (la route, image par image), `scenes.ts` (les paysages), `scenery.ts`, `landscapes.ts`, `mesh3d.ts`, `space.ts`, `traffic.ts`, `vehicles.ts`, `sprites.ts`, `paint.ts` |
 | `src/render/gl/` | paysages en 3D (WebGL2), chargés à la demande par `vision3d.ts` : `world3d.ts` (la toile, la résolution adaptative), `road-scene.ts` (le moteur commun, décrit par une `SceneSpec`), `shaders.ts` (programmes communs et type `Look`), `plants.ts`, `foliage.ts` et `succulents.ts` (géométrie des plantes), `solids.ts` (briques pour les objets pleins), `noise.ts`, `gl-utils.ts` |
 | `src/render/gl/scenes/` | un paysage par trio de fichiers : `mountain.ts` (la `SceneSpec`), `mountain-look.ts` (matières et lumière), `mountain-terrain.ts` (relief et placement, calcul pur, testé) ; de même `sunset*`, `night*`, `desert*`, `circuit*`, `city*`, `space*`, `pixel*`, `storm*` ; partagés : `headlights.ts` (phares), `woodland.ts` (feuillages et balises de Nuit et Orage) |
 | `src/ui/` | `menus.ts`, `controls.ts`, `debug.ts`, `workshop.ts` (atelier son), `dom.ts` |
@@ -64,6 +64,15 @@ que l'électrovanne et le jet de gaz de la nitro.
 Ajouter `?son=ancien` à l'adresse du cockpit fait entendre l'ancienne synthèse seule, pour
 comparer.
 
+## Les compteurs
+
+`gauge-bake.ts` calcule une fois le boîtier pixel par pixel, à la résolution de l'écran : la
+lunette réfléchit le ciel et le sol du paysage choisi (`sky` et `ground` de `scenes.ts`). Il est
+recalculé quand la taille ou le paysage change ; les graduations, quand le moteur change. Chaque
+image ne fait que superposer ces calques et tourner l'aiguille, et rien si elle n'a pas bougé.
+La lumière vient toujours d'en haut à gauche (`SHADOW`). L'aiguille est un ressort amorti
+(`gauge-needle.ts`) ; elle balaye l'échelle à l'allumage, à l'arrêt seulement.
+
 ## Les paysages en 3D
 
 Une scène qui porte `world3d: true` dans `scenes.ts` est rendue en WebGL2, sans bibliothèque,
@@ -99,7 +108,7 @@ Les modules repris tels quels du mono-fichier commencent par `// @ts-nocheck` ; 
 un par un, au fil des chantiers qui les touchent. Déjà typés : `state.ts`, `drive-state.ts`,
 `main.ts`, `profiles.ts`, `gearbox.ts`, `transmission.ts`, `engine-dsp.ts`, `engine-processor.ts`,
 `engine-wave.ts`, `geo.ts`,
-`geo-math.ts`, `heading.ts`, `gauges.ts`, `debug.ts`, `dom.ts`.
+`geo-math.ts`, `heading.ts`, `gauges.ts`, `gauge-bake.ts`, `gauge-needle.ts`, `debug.ts`, `dom.ts`.
 
 ## Tests
 
