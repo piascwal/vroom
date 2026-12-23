@@ -27,7 +27,7 @@ html,body{
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   overflow-x:hidden;
 }
-#visionCanvas{ position:fixed; inset:0; width:100vw; height:100vh; z-index:0; display:block; }
+#visionCanvas, #worldCanvas{ position:fixed; inset:0; width:100vw; height:100vh; z-index:0; display:block; }
 /* le bandeau du haut est réduit au minimum : chaque pixel repris dessus est un pixel de
    route visible, l'horizon se trouvant précisément derrière lui */
 /* la marge basse laisse passer le bouton de menu flottant sans qu'il recouvre les chiffres */
