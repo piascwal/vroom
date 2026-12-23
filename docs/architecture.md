@@ -46,12 +46,21 @@ dans la voiture, passer par le site déployé.
 
 ## Le son du moteur
 
-`engine-dsp.ts` produit chaque combustion comme un événement : une bouffée de gaz dont la
-force et l'instant varient d'un cycle à l'autre, au calendrier d'allumage réel, envoyée dans
-le collecteur de son banc puis dans une ligne d'échappement modélisée par guides d'onde
-(lignes à retard rebouclées accordées sur la longueur des tubes). Les références sont citées
-en tête du fichier. Il tourne dans un AudioWorklet ; l'ancienne synthèse par tables d'onde
-reste en appoint discret, et seule si le navigateur ne connaît pas les AudioWorklets.
+`engine-dsp.ts` produit chaque combustion comme un événement : une bouffée de gaz (front raide
+puis vidange) dont la force et l'instant varient d'un cycle à l'autre, au calendrier d'allumage
+réel. Elle parcourt le tube de son cylindre, rejoint son banc, traverse une ligne d'échappement
+en guide d'onde, et sort rayonnée. S'y ajoutent l'admission et la distribution. Les références
+sont citées en tête du fichier. Tout tourne dans un AudioWorklet ; l'ancienne synthèse par
+tables d'onde ne joue plus que si le navigateur n'en a pas.
+
+Ce qui distingue un moteur d'un autre (longueur et inégalité des collecteurs, admission, grain,
+volume) est dans `VOICING_OVERRIDES` de `profiles.ts` ; les moteurs de l'atelier le déduisent de
+leurs curseurs (`engineVoicing`). Le timbre a été calé par la mesure, bande par bande, sur de
+vrais enregistrements en charge. Aucun n'est embarqué dans le projet.
+
+Le rupteur et la nitro agissent dans le moteur (paramètres `cut` et `boost` de l'AudioWorklet) :
+allumage coupé puis mélange qui claque dans la ligne, combustions plus violentes. `fx.ts` n'ajoute
+que l'électrovanne et le jet de gaz de la nitro.
 Ajouter `?son=ancien` à l'adresse du cockpit fait entendre l'ancienne synthèse seule, pour
 comparer.
 

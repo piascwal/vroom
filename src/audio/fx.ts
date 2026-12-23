@@ -1,7 +1,7 @@
 // @ts-nocheck — portage mécanique de moteur-sim.html, à typer module par module.
 import { fxState, synthState } from '../cockpit/state';
 import { ENGINES } from '../engine/profiles';
-import { actx, currentProfileKey, engineBodyGain, exhaustBus, fxGain, noiseNode, preBus } from './synth';
+import { actx, boostEngine, currentProfileKey, cutIgnition, engineBodyGain, exhaustBus, firePulse, fxGain, noiseNode, preBus } from './synth';
 import { seededRandom } from './engine-wave';
 
 // panoramique : absent de quelques vieux navigateurs embarqués, un simple gain le remplace
@@ -152,6 +152,12 @@ export function spawnLimiterCut(intensity, withPop){
   const pr = ENGINES[currentProfileKey];
   const base = (pr && pr.limiterCutMs != null ? pr.limiterCutMs : 40) / 1000;
   const hole = base * (0.8 + Math.random() * 0.4);
+  // l'allumage est coupé dans le moteur synthétisé : les cylindres continuent de brasser, le
+  // mélange imbrûlé part dans la ligne et claque à la reprise, dans le même tube que le reste
+  if(cutIgnition(now, hole, withPop)){
+    if(withPop) synthState.popFlash = Math.min(1, 0.6 + intensity * 0.6);
+    return hole;
+  }
   if(engineBodyGain){
     const g = engineBodyGain.gain;
     g.cancelScheduledValues(now);
@@ -182,50 +188,78 @@ export function spawnWhoosh(){
   src.start(now); src.stop(now + dur + 0.02);
 }
 
-// Nitro. Ce qu'on entend d'un vrai système au protoxyde n'a rien d'un coup de grosse caisse :
-// le claquement sec du solénoïde qui s'ouvre, le jet de gaz sous pression qui siffle dans
-// la rampe, puis surtout le moteur lui-même qui se met à cogner plus fort — c'est la boucle
-// principale qui s'en charge (pleine charge et plein volume tant que le nitro est actif).
+// Pièce de métal qu'on frappe : quelques modes amortis, chacun avec sa hauteur et sa durée, et
+// le contact lui-même (moins d'une milliseconde de bruit).
+function metalHit(t0, level, dest, modes){
+  const sr = actx.sampleRate, buf = actx.createBuffer(1, Math.floor(sr * 0.14), sr), d = buf.getChannelData(0);
+  const ph = modes.map(() => Math.random() * 0.6);
+  for(let i = 0; i < d.length; i++){
+    const t = i / sr;
+    let y = (Math.random() * 2 - 1) * 0.5 * Math.exp(-t / 0.0007);
+    modes.forEach(([f, a, tau], k) => { y += a * Math.sin(2 * Math.PI * f * t + ph[k]) * Math.exp(-t / tau); });
+    d[i] = y * Math.min(1, t / 0.0002);
+  }
+  const src = actx.createBufferSource(); src.buffer = buf;
+  const g = actx.createGain(); g.gain.value = level;
+  src.connect(g); g.connect(dest);
+  src.start(t0);
+}
+
+// Nitro. Dans l'ordre, ce qu'on entend d'un vrai système au protoxyde :
+//   1. le relais, puis l'électrovanne qui s'ouvre d'un coup : un « tchac » de métal, sourd,
+//      vissé à la caisse ;
+//   2. le liquide sous 60 bars qui se détend dans la rampe : un « pschhh » qui sature
+//      d'abord, puis se règle. Il est aspiré par les cylindres : il bat à leur rythme ;
+//   3. surtout, le moteur : plus d'oxygène, donc des combustions bien plus violentes
+//      (boostEngine) ;
+//   4. à la fermeture, l'électrovanne claque et la rampe se vide en soupirant.
+let nitroOut = null;    // sortie du jet en cours, pour pouvoir le couper avec le moteur
+export function stopNitro(){
+  if(!nitroOut) return;
+  const now = actx.currentTime;
+  nitroOut.gain.setTargetAtTime(0, now, 0.03);
+  boostEngine(now, 0);
+  nitroOut = null;
+}
 export function spawnNitro(duration){
   if(!actx || !noiseNode) return;
   const now = actx.currentTime;
-  const end = now + Math.max(0.6, duration);
+  const open = now + 0.045, end = now + Math.max(0.6, duration);
+  metalHit(now, 0.16, fxGain, [[2900, 0.5, 0.004], [4700, 0.3, 0.003]]);
+  metalHit(open - 0.004, 0.55, fxGain, [[165, 1, 0.022], [430, 0.6, 0.016], [1240, 0.45, 0.011], [2380, 0.3, 0.008], [3900, 0.18, 0.005]]);
+  boostEngine(open, end - open);
+  const out = nitroOut = actx.createGain();
+  out.connect(fxGain);
 
-  // solénoïde : deux résonances métalliques étroites, excitées par un clic de 3 ms
-  [[2350, 9, 0.55, 0.045], [5300, 12, 0.35, 0.03]].forEach(([f, q, a, d]) => {
+  // le jet : deux lectures indépendantes du même bruit, une par oreille
+  [-0.55, 0.55].forEach((side, k) => {
     const src = actx.createBufferSource();
-    src.buffer = noiseNode.buffer;
-    const bp = actx.createBiquadFilter();
-    bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+    src.buffer = noiseNode.buffer; src.loop = true;
+    const hp = actx.createBiquadFilter();
+    hp.type = 'highpass'; hp.Q.value = 0.5;
+    hp.frequency.setValueAtTime(700, open);
+    hp.frequency.exponentialRampToValueAtTime(1900, open + 0.5);
+    // la buse a sa résonance, qui descend à mesure que la bouteille se refroidit
+    const nozzle = actx.createBiquadFilter();
+    nozzle.type = 'peaking'; nozzle.Q.value = 1.6; nozzle.gain.value = 9;
+    nozzle.frequency.setValueAtTime(5600 + k * 350, open);
+    nozzle.frequency.exponentialRampToValueAtTime(3600 + k * 250, open + 0.6);
+    nozzle.frequency.linearRampToValueAtTime(3000 + k * 200, end);
     const g = actx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(a * 4, now + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + d);
-    src.connect(bp); bp.connect(g); g.connect(fxGain);
-    src.start(now, Math.random()); src.stop(now + d + 0.02);
+    g.gain.setValueAtTime(0.0001, open);
+    g.gain.linearRampToValueAtTime(0.30, open + 0.015);
+    g.gain.setTargetAtTime(0.075, open + 0.12, 0.16);
+    g.gain.setTargetAtTime(0.0001, end, 0.09);            // la rampe se vide
+    // aspiré par bouffées
+    const gulp = actx.createGain(); gulp.gain.value = 0.55;
+    const depth = actx.createGain(); depth.gain.value = 1.6;
+    firePulse.connect(depth); depth.connect(gulp.gain);
+    const pan = makePan(side);
+    src.connect(hp); hp.connect(nozzle); nozzle.connect(gulp); gulp.connect(g); g.connect(pan); pan.connect(out);
+    src.start(open, Math.random()); src.stop(end + 0.7);
+    src.onended = () => { try{ firePulse.disconnect(depth); }catch(e){} };
   });
-
-  // jet de gaz : fort à l'ouverture (la rampe se remplit), puis un filet continu qui
-  // s'assombrit à mesure que la bouteille se refroidit, et se coupe net à la fermeture
-  const src = actx.createBufferSource();
-  src.buffer = noiseNode.buffer;
-  src.loop = true;
-  const hp = actx.createBiquadFilter();
-  hp.type = 'highpass'; hp.frequency.value = 1400; hp.Q.value = 0.6;
-  const bp = actx.createBiquadFilter();
-  bp.type = 'bandpass'; bp.Q.value = 0.9;
-  bp.frequency.setValueAtTime(6200, now);
-  bp.frequency.exponentialRampToValueAtTime(3800, now + 0.4);
-  bp.frequency.linearRampToValueAtTime(3000, end);
-  const g = actx.createGain();
-  g.gain.setValueAtTime(0.0001, now);
-  g.gain.linearRampToValueAtTime(0.42, now + 0.012);
-  g.gain.exponentialRampToValueAtTime(0.07, now + 0.45);
-  g.gain.setValueAtTime(0.07, end - 0.04);
-  g.gain.linearRampToValueAtTime(0.0001, end);
-  const pan = makePan(-0.2);
-  src.connect(hp); hp.connect(bp); bp.connect(g); g.connect(pan); pan.connect(fxGain);
-  src.start(now, Math.random()); src.stop(end + 0.05);
+  metalHit(end, 0.4, out, [[190, 0.8, 0.018], [520, 0.5, 0.012], [1500, 0.4, 0.008], [2900, 0.2, 0.005]]);
 }
 
 // ---- (atelier de test supprimé — la pétarade est intégrée directement à spawnPop) ----

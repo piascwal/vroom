@@ -67,14 +67,19 @@ function loop(t){
   // rebond au rupteur : en dernier rapport, plein gaz contre le plafond de régime,
   // le limiteur coupe réellement les tours par à-coups nets (pas seulement le bruit)
   const topGear = (profile.gearRatios || DEFAULT_GEAR_RATIOS).length;
-  const atLimiter = physics.running && drive.rupteurOn && physics.gear === topGear && physics.throttle > 0.5 && physics.rpm >= profile.redline - 30;
+  // deux façons d'y taper : à fond en dernier rapport, ou coup de gaz maintenu au plancher
+  const flatOut = physics.gear === topGear && physics.throttle > 0.5 && physics.rpm >= profile.redline - 30;
+  const revvedOut = drive.revPedalHeld && drive.revPedal > 0.96;
+  const atLimiter = physics.running && drive.rupteurOn && (flatOut || revvedOut);
   if(atLimiter){
     drive.limiterCooldown -= dt;
     if(drive.limiterCooldown <= 0){
       const hole = spawnLimiterCut(profile.crackle > 0 ? profile.crackle : DEFAULT_CRACKLE, Math.random() < 0.35) || 0.04;
       // petite chute de régime (≈ 5 % de la plage), vite reprise
       const dipMag = (profile.redline - profile.idleRPM) * 0.05;
-      drive.limiterDipAmount = dipMag;
+      // privé d'allumage le régime retombe le temps de la coupure, puis remonte
+      drive.limiterFallTimer = hole;
+      drive.limiterFallRate = dipMag / hole;
       drive.limiterRecoveryRate = dipMag / LIMITER_RECOVERY_TIME;
       // la coupure suivante attend que l'allumage soit revenu : ≈ 10 à 12 par seconde
       drive.limiterCooldown = hole + 0.045 + Math.random() * 0.02;
@@ -82,9 +87,11 @@ function loop(t){
   } else {
     drive.limiterCooldown = 0; // prêt à repartir dès le prochain contact du limiteur
   }
-  if(drive.limiterDipAmount > 0){
+  if(drive.limiterFallTimer > 0){
+    drive.limiterDipAmount += drive.limiterFallRate * Math.min(dt, drive.limiterFallTimer);
+    drive.limiterFallTimer = Math.max(0, drive.limiterFallTimer - dt);
+  } else if(drive.limiterDipAmount > 0){
     drive.limiterDipAmount = Math.max(0, drive.limiterDipAmount - drive.limiterRecoveryRate * dt);
-    physics.rpm = Math.max(profile.idleRPM, physics.rpm - drive.limiterDipAmount);
   }
 
   // détection d'allure constante : seules les phases d'accélération et de décélération
@@ -169,9 +176,13 @@ function loop(t){
     drive.startFlare = Math.max(0, drive.startFlare - dt * 1.5);
   }
   const flareRpm = drive.startFlare * drive.startFlare * profile.idleRPM * 0.9;
+  // prise de tours à l'ouverture de la nitro : vive, mais progressive — un saut instantané
+  // s'entend comme une note qu'on change, pas comme un moteur qui s'emballe
+  const kickT = 1 - nitroKickIntensity;
+  const nitroRpm = nitroKickIntensity > 0 ? Math.min(1, kickT / 0.3) * Math.min(1, nitroKickIntensity / 0.7) * (profile.redline - profile.idleRPM) * 0.18 : 0;
   const displayRpm = cranking
     ? 220 + Math.sin(t / 42) * 40
-    : Math.min(profile.maxRPM, drive.rpmShown + nitroKickIntensity * 1800 + blipRpm + revRpm + flareRpm);
+    : Math.min(profile.maxRPM, drive.rpmShown + nitroRpm + blipRpm + revRpm + flareRpm) - drive.limiterDipAmount;
 
   // micro-variations de régime : un moteur réel ne tient jamais un régime parfaitement fixe,
   // et c'est justement cette instabilité qui distingue un rombissement d'un bourdon de

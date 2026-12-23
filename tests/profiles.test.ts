@@ -16,7 +16,9 @@ describe('profils moteur', () => {
     const ref = { ...legacy.get('ENGINES') };
     for (const k of REMOVED) delete ref[k];
     // l'effet « wah funky » a disparu avec la Funk Machine
-    expect(ENGINES).toEqual(ref);
+    // `voicing` règle la synthèse par combustion, que le mono-fichier ne connaissait pas
+    const sansVoix = Object.fromEntries(Object.entries(ENGINES).map(([k, { voicing, ...p }]) => [k, p]));
+    expect(sansVoix).toEqual(ref);
     expect(Object.keys(ENGINES)).not.toContain('tondeuse');
     expect(Object.keys(ENGINES)).not.toContain('funky');
   });
