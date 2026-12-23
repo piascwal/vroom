@@ -32,8 +32,8 @@ export interface SceneSpec {
   /** Variétés de plantes : géométrie (voir plants.ts) et demi-largeur en fraction de la hauteur. */
   plants: { geometry: Float32Array; half: number }[];
   plantsOf(chunk: number): PlantSpot[];
-  /** Texture commune aux feuillages, lue par `look.leaf`. */
-  leafTexture(): HTMLCanvasElement;
+  /** Texture commune aux feuillages, lue par `look.leaf` ; inutile sans plantes. */
+  leafTexture?(): HTMLCanvasElement;
   /**
    * Objets pleins ; `uKind` vaut leur rang dans le shader. `behind` : encore dessinés à cette distance derrière la voiture ;
    * `thin` : fils, jamais plus fins que ce nombre de pixels de part et d'autre de leur axe.
@@ -81,6 +81,12 @@ interface Mesh { vao: WebGLVertexArrayObject; instances: WebGLBuffer; count: num
 interface Layer { vao: WebGLVertexArrayObject; buffer: WebGLBuffer }
 interface Chunk { index: number; plants: PlantSpot[]; solids: SolidSpot[][]; glows: GlowSpot[]; grass: number; far: Layer; near: Layer | null }
 
+function blankCanvas(): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  return cv;
+}
+
 export class RoadScene {
   private readonly gl: GL;
   private readonly sky: Program; private readonly ground: Program; private readonly road: Program;
@@ -105,7 +111,7 @@ export class RoadScene {
 
   constructor(gl: GL, private readonly spec: SceneSpec) {
     this.gl = gl;
-    const { look } = spec, varieties = `#define VARIANTS ${spec.plants.length}\n`;
+    const { look } = spec, varieties = `#define VARIANTS ${Math.max(1, spec.plants.length)}\n`;
     const grid = `#define COLS ${COLS}\n#define ROWS ${ROWS}\n`;
     this.sky = makeProgram(gl, S.SKY_VS, S.skyFragment(look));
     this.ground = makeProgram(gl, grid + S.GROUND_VS, S.groundFragment(look));
@@ -144,7 +150,7 @@ export class RoadScene {
     this.noise = this.makeNoise();
     this.leaf = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, this.leaf);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, this.premultiplied(spec.leafTexture()));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, this.premultiplied(spec.leafTexture?.() ?? blankCanvas()));
     mipmapped(gl, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE);
 
     // --- plantes : géométrie proche, puis leur image pour le lointain ; objets pleins ; herbes
@@ -237,7 +243,7 @@ export class RoadScene {
 
   /** Rend chaque variété de plante, vue de face, dans deux images : matière et normales. */
   private bakePlants(): [WebGLTexture, WebGLTexture] {
-    const gl = this.gl, w = 512, h = 1024, W = w * this.plants.length;
+    const gl = this.gl, w = 512, h = 1024, W = w * Math.max(1, this.plants.length);
     const fbo = gl.createFramebuffer()!, depth = gl.createRenderbuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     const make = (slot: number): WebGLTexture => {
@@ -347,7 +353,7 @@ export class RoadScene {
     this.updateGround(firstRow);
     this.updateChunks(current);
 
-    const halves = new Float32Array(spec.plants.map(p => p.half));
+    const halves = new Float32Array(spec.plants.length ? spec.plants.map(p => p.half) : [0]);
     const use = (p: Program): Program => {
       gl.useProgram(p.program);
       gl.uniform4f(p.u('uCam'), view.focal, view.eye, view.horizon, view.nearDist);

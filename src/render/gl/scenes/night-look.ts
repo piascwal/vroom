@@ -1,23 +1,13 @@
 // Matières et lumière de la scène Nuit (voir `Look` dans shaders.ts).
 // Deux lumières : la lune, qui porte les ombres (« uSun »), et les phares de la voiture.
 import type { Look } from '../shaders';
+import { HEADLIGHTS } from './headlights';
 
 export const NIGHT_LOOK: Look = {
   light: /* glsl */ `
 const vec3 SUN = vec3(0.24, 0.34, 0.54), SKY = vec3(0.026, 0.041, 0.078), HAZE = vec3(0.019, 0.031, 0.060);
 const float HAZE_DIST = 620.0;
-const vec3 LAMP = vec3(2.9, 2.62, 2.15);
-// Éclairement des phares en un point : large nappe devant la voiture, qui monte un peu dans les arbres.
-// La source est presque dans l'axe du regard, ses ombres restent cachées derrière les objets.
-vec3 headlights(vec3 p) {
-  vec3 v = p - vec3(0.0, 0.65, -0.5);
-  float d = length(v), az = atan(v.x, max(v.z, 0.01)), el = v.y / d;
-  float across = exp(-az * az / 0.11) + 0.28 * exp(-az * az / 0.60);
-  float above = max(el - 0.01, 0.0), below = max(-el - 0.05, 0.0);
-  float along = exp(-above * above / 0.055) * exp(-below * below / 0.055);
-  return LAMP * across * along / (1.0 + d * d / 380.0) * (1.0 - smoothstep(90.0, 210.0, d));
-}
-`,
+` + HEADLIGHTS,
 
   sky: /* glsl */ `
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
