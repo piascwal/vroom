@@ -1,5 +1,6 @@
 // Voie rapide sur viaduc et immeubles, scène Ville. Calcul pur, sans WebGL.
 // Mêmes repères que mountain-terrain.ts : `lat` depuis l'axe de la route, `s` le long de la route.
+import { PLANS, heightOf } from '../buildings';
 import { hash2, smoothstep } from '../noise';
 import { CHUNK, type GlowSpot, type SolidSpot } from '../road-scene';
 
@@ -8,8 +9,8 @@ export const WALL_LAT = 5.3, PANEL = 8, STREET = -9;
 /** Lampadaires tous les 32 m de chaque côté, en quinconce ; lampe à 9,7 m, 2 m vers la route. */
 export const LAMP_EVERY = 32, LAMP_LAT = 3.3, LAMP_Y = 9.7;
 const GANTRY_EVERY = 512, GANTRY_PHASE = 180;
-/** Hauteur des immeubles, une par géométrie (voir city.ts). */
-export const TOWERS = [34, 46, 58, 40, 72, 88];
+/** Hauteur des immeubles, une par géométrie (voir buildings.ts). */
+export const TOWERS = PLANS.map(heightOf);
 
 export function groundHeight(lat: number): number {
   const e = Math.abs(lat) - 4.45;
