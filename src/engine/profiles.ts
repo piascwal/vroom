@@ -29,6 +29,8 @@ export interface EngineProfile {
   /** fréquence du tube d'échappement des détonations, en Hz */
   pipeHz?: number;
   popLength?: number;
+  /** réglages de la synthèse par combustion propres à ce moteur (voir engineVoicing) */
+  voicing?: Partial<EngineVoicing>;
   limiterCutMs?: number;
   antilagWeight?: number;
   gearRatios?: number[];
@@ -123,3 +125,64 @@ Object.entries(ENGINES).forEach(([key, p]) => {
   }
   if(FIRING_OVERRIDES[key]) p.firingPattern = FIRING_OVERRIDES[key];
 });
+
+/** Ce qui distingue un moteur d'un autre dans la synthèse par combustion (engine-dsp.ts). */
+export interface EngineVoicing {
+  /** longueur des tubes de collecteur, en mètres */
+  runner: number;
+  /** écart relatif de longueur d'un tube à l'autre : 0 = collecteur 4-en-1 accordé */
+  runnerSpread: number;
+  /** 0..1 : gêne entre deux bouffées qui se suivent de près dans le même banc */
+  collide: number;
+  /** 0..1 : raidissement des fronts en charge, le grain rauque */
+  rasp: number;
+  /** niveau de l'admission, et fréquence propre de la boîte à air (Hz) */
+  intake: number;
+  intakeHz: number;
+  /** part de grave direct */
+  body: number;
+  /** égalisation de volume entre moteurs, en dB */
+  gainDb: number;
+}
+
+const VOICING_OVERRIDES: Record<string, Partial<EngineVoicing>> = {
+  // V8 à vilebrequin croisé : collecteurs en fonte aux tubes inégaux, bancs qui se gênent
+  grogne:    { runner: 0.80, runnerSpread: 0.35, collide: 0.70, rasp: 0.35, body: 1.4, intake: 0.45, intakeHz: 210, gainDb: 5 },
+  v8:        { runner: 0.75, runnerSpread: 0.30, collide: 0.60, rasp: 0.40, body: 1.2, intake: 0.45, intakeHz: 240, gainDb: 4.5 },
+  amg:       { runner: 0.40, runnerSpread: 0.30, collide: 0.60, rasp: 0.45, body: 1.3, intake: 0.15, intakeHz: 260, gainDb: 3.5 },
+  v8crackle: { runner: 0.65, runnerSpread: 0.12, collide: 0.50, rasp: 0.75, body: 1.1, intake: 0.50, intakeHz: 300, gainDb: 2 },
+  // vilebrequin plat, collecteurs soudés à tubes égaux : net et rageur
+  ferrari:   { runner: 0.60, runnerSpread: 0.05, collide: 0.10, rasp: 0.80, body: 0.8, intake: 0.25, intakeHz: 360, gainDb: 3.5 },
+  // flat-6 : l'admission passe devant, juste derrière la tête du conducteur
+  porsche:   { runner: 0.55, runnerSpread: 0.10, collide: 0.20, rasp: 0.60, body: 0.9, intake: 0.90, intakeHz: 330, gainDb: 0.5 },
+  // V12 et V10 : tout est égal, la voix vient des fronts et des trompettes d'admission
+  v12:       { runner: 0.60, runnerSpread: 0.04, collide: 0.05, rasp: 0.60, body: 0.8, intake: 0.70, intakeHz: 420, gainDb: 0 },
+  lambo:     { runner: 0.60, runnerSpread: 0.06, collide: 0.05, rasp: 0.85, body: 0.8, intake: 1.00, intakeHz: 460, gainDb: -1.5 },
+  v10rally:  { runner: 0.60, runnerSpread: 0.08, collide: 0.15, rasp: 0.90, body: 0.9, intake: 0.80, intakeHz: 400, gainDb: 0 },
+  // W16 quadri-turbo : tubes très courts, tout est feutré par les turbines
+  bugatti:   { runner: 0.35, runnerSpread: 0.08, collide: 0.10, rasp: 0.25, body: 2.2, intake: 0.15, intakeHz: 240, gainDb: 0.3 },
+  turbo4:    { runner: 0.40, runnerSpread: 0.10, collide: 0.10, rasp: 0.55, body: 1.0, intake: 0.20, intakeHz: 320, gainDb: 4 },
+  v6:        { gainDb: 4.5 },
+  mecanique: { gainDb: 5.5 },
+  harley:    { runner: 0.75, runnerSpread: 0.02, collide: 0.50, rasp: 0.50, body: 1.6, intake: 0.50, intakeHz: 190, gainDb: 2 },
+};
+
+Object.entries(VOICING_OVERRIDES).forEach(([key, v]) => { ENGINES[key].voicing = v; });
+
+/** Réglages de voix d'un moteur ; ceux de l'atelier sont déduits de ses curseurs. */
+export function engineVoicing(p: EngineProfile): EngineVoicing {
+  const N = Math.max(1, Math.round(p.cylinders));
+  const rumble = Math.max(0, Math.min(1, p.rumble ?? (p.roughness || 0) * 1.1));
+  const bright = p.brightness ?? 0.8;
+  return {
+    runner: 0.45 + Math.min(0.45, N * 0.035),
+    runnerSpread: 0.03 + rumble * 0.45,
+    collide: Math.min(0.75, rumble * 1.1),
+    rasp: Math.min(1, 0.25 + bright * 0.5),
+    intake: p.turbo ? 0.2 : 0.5,
+    intakeHz: 260 + bright * 200,
+    body: 1,
+    gainDb: 0,
+    ...p.voicing,
+  };
+}

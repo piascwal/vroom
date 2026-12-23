@@ -62,7 +62,9 @@ export const drive = {
   // Démarrage : le lanceur tourne, puis le moteur prend et s'envole avant de se poser au ralenti
   starterTimer: 0,
   startFlare: 0,
-  limiterDipAmount: 0,
+  limiterDipAmount: 0,       // tr/min perdus au rupteur
+  limiterFallTimer: 0,       // temps de coupure restant, pendant lequel le régime tombe
+  limiterFallRate: 0,
   limiterRecoveryRate: 0,
 };
 
