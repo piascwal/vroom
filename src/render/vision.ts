@@ -48,6 +48,39 @@ function drawTraffic(sc, proj){
   });
 }
 
+// Ramène le canevas à une grille de gros pixels aux couleurs franches (monde en blocs)
+function pixelateCanvas(sc, W, H){
+  // le canevas est dimensionné en pixels CSS (resizeVisionCanvas), pas en pixels physiques :
+  // multiplier par la densité d'écran doublait la taille des blocs sur un téléphone
+  // Grille strictement régulière : on arrondit au bloc supérieur et on agrandit d'un facteur
+  // entier, quitte à déborder du cadre d'un bloc. Avec un arrondi au plus proche, un écran de
+  // 1366 px de large mêlait des blocs de 4, 5 et 6 pixels : la grille tremblait.
+  const f = sc.pixelate;
+  const pw = Math.max(1, Math.ceil(W / f)), ph = Math.max(1, Math.ceil(H / f));
+  if(!paintState.pixelBuf) paintState.pixelBuf = document.createElement('canvas');
+  if(paintState.pixelBuf.width !== pw || paintState.pixelBuf.height !== ph){ paintState.pixelBuf.width = pw; paintState.pixelBuf.height = ph; }
+  const pctx = paintState.pixelBuf.getContext('2d', { willReadFrequently: true });
+  pctx.imageSmoothingEnabled = false;        // au plus proche voisin dans les deux sens :
+  pctx.clearRect(0, 0, pw, ph);              // c'est ce qui donne des carrés nets plutôt
+  // échantillon pris au centre de chaque bloc et non dans son coin : un détail fin qui
+  // passe d'un bloc à l'autre clignote moins
+  pctx.drawImage(visionCanvas, f / 2, f / 2, pw * f, ph * f, 0, 0, pw, ph);   // qu'une mosaïque floue
+  // Couleurs ramenées à des paliers francs, comme dans un vrai pixel art : sans cela, les
+  // dégradés du ciel et du sol passaient d'un bloc à l'autre par nuances imperceptibles, et
+  // l'œil, qui cherche des arêtes nettes, lisait l'ensemble comme flou.
+  if(sc.posterize){
+    const id = pctx.getImageData(0, 0, pw, ph), px = id.data, q = sc.posterize;
+    for(let i = 0; i < px.length; i += 4){
+      px[i] = Math.round(px[i] / q) * q; px[i + 1] = Math.round(px[i + 1] / q) * q; px[i + 2] = Math.round(px[i + 2] / q) * q;
+    }
+    pctx.putImageData(id, 0, 0);
+  }
+  visctx.imageSmoothingEnabled = false;
+  visctx.clearRect(0, 0, W, H);
+  visctx.drawImage(paintState.pixelBuf, 0, 0, pw, ph, 0, 0, pw * f, ph * f);
+  visctx.imageSmoothingEnabled = true;
+}
+
 export function drawVision(speedKmh, throttle, running, dt, kick, curve){
   const W = visctx.canvas.width, H = visctx.canvas.height;
   const sc = SCENES[sceneState.currentSceneKey] || SCENES.nuit;
@@ -90,6 +123,7 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
     }, visionCanvas);
     if(drawn){
       if(running) drawTraffic(sc, { half: roadHalfAt, center: roadCenterAt, row: rowY });
+      if(running && sc.pixelate) pixelateCanvas(sc, W, H);
       return;
     }
   } else leaveWorld3d();
@@ -1155,37 +1189,7 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
   if(!sc.pixelate) visctx.drawImage(getVignette(W, H, vpY), 0, 0);   // pas de dégradé flou sur un monde en blocs
 
   // --- pixellisation : dernière étape, elle s'applique à l'image finie ------------------
-  if(sc.pixelate){
-    // le canevas est dimensionné en pixels CSS (resizeVisionCanvas), pas en pixels physiques :
-    // multiplier par la densité d'écran doublait la taille des blocs sur un téléphone
-    // Grille strictement régulière : on arrondit au bloc supérieur et on agrandit d'un facteur
-    // entier, quitte à déborder du cadre d'un bloc. Avec un arrondi au plus proche, un écran de
-    // 1366 px de large mêlait des blocs de 4, 5 et 6 pixels : la grille tremblait.
-    const f = sc.pixelate;
-    const pw = Math.max(1, Math.ceil(W / f)), ph = Math.max(1, Math.ceil(H / f));
-    if(!paintState.pixelBuf) paintState.pixelBuf = document.createElement('canvas');
-    if(paintState.pixelBuf.width !== pw || paintState.pixelBuf.height !== ph){ paintState.pixelBuf.width = pw; paintState.pixelBuf.height = ph; }
-    const pctx = paintState.pixelBuf.getContext('2d', { willReadFrequently: true });
-    pctx.imageSmoothingEnabled = false;        // au plus proche voisin dans les deux sens :
-    pctx.clearRect(0, 0, pw, ph);              // c'est ce qui donne des carrés nets plutôt
-    // échantillon pris au centre de chaque bloc et non dans son coin : un détail fin qui
-    // passe d'un bloc à l'autre clignote moins
-    pctx.drawImage(visionCanvas, f / 2, f / 2, pw * f, ph * f, 0, 0, pw, ph);   // qu'une mosaïque floue
-    // Couleurs ramenées à des paliers francs, comme dans un vrai pixel art : sans cela, les
-    // dégradés du ciel et du sol passaient d'un bloc à l'autre par nuances imperceptibles, et
-    // l'œil, qui cherche des arêtes nettes, lisait l'ensemble comme flou.
-    if(sc.posterize){
-      const id = pctx.getImageData(0, 0, pw, ph), px = id.data, q = sc.posterize;
-      for(let i = 0; i < px.length; i += 4){
-        px[i] = Math.round(px[i] / q) * q; px[i + 1] = Math.round(px[i + 1] / q) * q; px[i + 2] = Math.round(px[i + 2] / q) * q;
-      }
-      pctx.putImageData(id, 0, 0);
-    }
-    visctx.imageSmoothingEnabled = false;
-    visctx.clearRect(0, 0, W, H);
-    visctx.drawImage(paintState.pixelBuf, 0, 0, pw, ph, 0, 0, pw * f, ph * f);
-    visctx.imageSmoothingEnabled = true;
-  }
+  if(sc.pixelate) pixelateCanvas(sc, W, H);
 
   // --- éclairs (orage) : un flash bref sur toute la scène --------------------------------
   if(sc.lightning){

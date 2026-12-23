@@ -25,10 +25,15 @@ export interface SceneSpec {
   /** Vitesse (1/s) à laquelle le paysage revient face à la voiture après un virage ; 0 : jamais. */
   follow?: number;
   /** Image de 360°, transparente au-dessus de l'horizon, et sa hauteur angulaire en radians. Hauteur 0 : `look` lit l'image lui-même. */
-  panorama: { url: string; height: number };
+  panorama?: { url: string; height: number };
   /** Hauteur du sol, et couverture végétale 0..1 (sous-bois, champs… selon le shader de sol) ; sans elles, la route flotte dans le vide. */
   ground?(lat: number, s: number): number;
   cover?(lat: number, s: number): number;
+  /**
+   * Terrain fait de facettes, tranche par tranche (position en mètres depuis le début de la tranche,
+   * normale) ; il a les matières de `look.solid`, avec `uKind` à -1 et le numéro de tranche pour `vTag`.
+   */
+  terrain?(chunk: number): Float32Array;
   /** Variétés de plantes : géométrie (voir plants.ts) et demi-largeur en fraction de la hauteur. */
   plants: { geometry: Float32Array; half: number }[];
   plantsOf(chunk: number): PlantSpot[];
@@ -79,7 +84,7 @@ const PLANT_LAYOUT: [number, number][] = [[0, 3], [1, 3], [2, 2], [3, 1]];
 
 interface Mesh { vao: WebGLVertexArrayObject; instances: WebGLBuffer; count: number }
 interface Layer { vao: WebGLVertexArrayObject; buffer: WebGLBuffer }
-interface Chunk { index: number; plants: PlantSpot[]; solids: SolidSpot[][]; glows: GlowSpot[]; grass: number; far: Layer; near: Layer | null }
+interface Chunk { index: number; plants: PlantSpot[]; solids: SolidSpot[][]; glows: GlowSpot[]; grass: number; far: Layer; near: Layer | null; terrain: Layer | null; terrainCount: number }
 
 function blankCanvas(): HTMLCanvasElement {
   const cv = document.createElement('canvas');
@@ -192,12 +197,12 @@ export class RoadScene {
     this.pano = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, this.pano);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-    void this.loadPanorama();
+    if (spec.panorama) void this.loadPanorama(spec.panorama.url);
   }
 
-  private async loadPanorama(): Promise<void> {
+  private async loadPanorama(url: string): Promise<void> {
     const gl = this.gl, img = new Image();
-    img.src = this.spec.panorama.url;
+    img.src = url;
     try { await img.decode(); } catch { return; }          // sans l'image, l'horizon reste dans la brume
     if (gl.isContextLost()) return;
     const max = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
@@ -314,9 +319,17 @@ export class RoadScene {
         bindFloats(gl, near.buffer, [[4, 4], [5, 3]], 1);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tufts.flatMap(t => [t.lat, t.y, t.s, t.h, t.mirror, t.tone, 1])), gl.DYNAMIC_DRAW);
       }
-      this.chunks.set(i, { index: i, plants, solids: this.spec.solids.map(o => o.spotsOf(i)), glows: this.spec.glows?.spotsOf(i) ?? [], far, near, grass });
+      let terrain: Layer | null = null, terrainCount = 0;
+      if (this.spec.terrain) {
+        const mesh = this.spec.terrain(i);
+        terrain = layer(old?.terrain); terrainCount = mesh.length / 6;
+        gl.bindVertexArray(terrain.vao);
+        bindFloats(gl, terrain.buffer, [[0, 3], [1, 3]]);
+        gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+      }
+      this.chunks.set(i, { index: i, plants, solids: this.spec.solids.map(o => o.spotsOf(i)), glows: this.spec.glows?.spotsOf(i) ?? [], far, near, grass, terrain, terrainCount });
     }
-    for (const c of spare) for (const l of [c.far, c.near]) if (l) { gl.deleteVertexArray(l.vao); gl.deleteBuffer(l.buffer); }
+    for (const c of spare) for (const l of [c.far, c.near, c.terrain]) if (l) { gl.deleteVertexArray(l.vao); gl.deleteBuffer(l.buffer); }
   }
 
   /** Matrice repère voiture → carte d'ombres (0..1), calée sur ses pixels pour ne pas scintiller. */
@@ -363,7 +376,7 @@ export class RoadScene {
       gl.uniformMatrix4fv(p.u('uShadowMat'), false, shadowMat);
       gl.uniform1i(p.u('uShadow'), 0); gl.uniform1i(p.u('uNoise'), 1);
       gl.uniform1fv(p.u('uHalves'), halves);
-      gl.uniform1i(p.u('uPano'), 5); gl.uniform2f(p.u('uPanoState'), this.panoFade, spec.panorama.height);
+      gl.uniform1i(p.u('uPano'), 5); gl.uniform2f(p.u('uPanoState'), this.panoFade, spec.panorama?.height ?? 0);
       gl.uniform1f(p.u('uHeading'), heading); gl.uniform1f(p.u('uTime'), view.time % 3600); gl.uniform1f(p.u('uPixel'), pixel);
       return p;
     };
@@ -408,8 +421,17 @@ export class RoadScene {
         gl.drawArraysInstanced(gl.TRIANGLES, 0, this.solids[k].count, solidData[k]);
       });
     };
+    const drawTerrain = (within: number): void => {
+      for (const c of visible) {
+        if (!c.terrain || zOf(c) > within || zOf(c) + CHUNK < 0) continue;
+        gl.bindVertexArray(c.terrain.vao);
+        gl.vertexAttrib4f(4, 0, 0, zOf(c), 1); gl.vertexAttrib4f(5, 0, ((c.index % 48) + 48) % 48, 0, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, c.terrainCount);
+      }
+    };
     use(this.solidShadow);
     drawSolids(o => !!o.shadow);
+    drawTerrain(reach);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
     // --- image : du plus proche au plus lointain, le tampon de profondeur écarte le reste
@@ -450,6 +472,7 @@ export class RoadScene {
     }
     const solid = use(this.solid);
     drawSolids(() => true, k => { gl.uniform1f(solid.u('uKind'), k); gl.uniform1f(solid.u('uThin'), spec.solids[k].thin ?? 0); gl.uniform1f(solid.u('uSpin'), spec.solids[k].spin ?? 0); });
+    if (spec.terrain) { gl.uniform1f(solid.u('uKind'), -1); gl.uniform1f(solid.u('uThin'), 0); gl.uniform1f(solid.u('uSpin'), 0); drawTerrain(WRAP); }
     // sol
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     if (this.ground) {
