@@ -45,6 +45,7 @@ function spawnTraffic(ourKmh){
     });
     return;
   }
+  const bright = (SCENES[sceneState.currentSceneKey] || {}).carColors, colors = bright || TRAFFIC_COLORS;
   traffic.push({
     dist: 110 + Math.random() * 110,                          // mètres devant nous
     lane: (Math.random() < 0.7 ? 1 : -1) * (0.40 + Math.random() * 0.24), // fraction de demi-route
@@ -53,7 +54,7 @@ function spawnTraffic(ourKmh){
     width: truck ? 2.5 : 1.85,
     height: truck ? 3.1 : 1.42,
     truck,
-    color: truck ? '#4a5058' : TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)],
+    color: truck && !bright ? '#4a5058' : colors[Math.floor(Math.random() * colors.length)],
   });
 }
 

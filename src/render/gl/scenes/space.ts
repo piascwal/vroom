@@ -1,7 +1,7 @@
 // Espace : une piste de verre lumineuse entre les planètes et les astéroïdes. Rien sous la route.
 import type { SceneSpec } from '../road-scene';
 import { fbm2 } from '../noise';
-import { bar, box, type P3 } from '../solids';
+import { bar, blob, box, type P3 } from '../solids';
 import { SPACE_LOOK } from './space-look';
 import { POST_H, ROCKS, SLAB, glowsOf, postsOf, rocksOf, slabsOf } from './space-terrain';
 import planetsUrl from '../../../assets/planetes.webp';
@@ -35,11 +35,10 @@ function post(out: number[]): void {
 
 /** Caillou : une sphère déformée, creusée de quelques larges cratères ; le grain fin est dans le shader. */
 function asteroid(seed: number): Float32Array {
-  const N = 26, M = 40, r = (k: number): number => { const v = Math.sin((seed + 1) * 91.7 + k * 47.3) * 43758.5453; return v - Math.floor(v); };
+  const r = (k: number): number => { const v = Math.sin((seed + 1) * 91.7 + k * 47.3) * 43758.5453; return v - Math.floor(v); };
   const pits = Array.from({ length: 11 }, (_, i) => { const u = r(i) * 2 - 1, a = r(i + 20) * Math.PI * 2, s = Math.sqrt(1 - u * u); return { p: [s * Math.cos(a), u, s * Math.sin(a)], size: 0.16 + r(i + 40) ** 2 * 0.42 }; });
   const stretch = [1, 0.66 + 0.2 * r(70), 0.78 + 0.2 * r(71)];
-  const at = (i: number, j: number): P3 => {
-    const t = i / N * Math.PI, f = (j % M) / M * Math.PI * 2, d = [Math.sin(t) * Math.cos(f), Math.cos(t), Math.sin(t) * Math.sin(f)];
+  return blob(26, 40, d => {
     const lump = (a: number, b: number, k: number): number => fbm2(a + 7 * seed + k, b + 3 * k, 4, 40 + k) - 0.5;
     let h = 1 + 0.5 * (lump(d[0] * 1.4, d[1] * 1.4, 1) + lump(d[1] * 1.4, d[2] * 1.4, 2) + lump(d[2] * 1.4, d[0] * 1.4, 3));
     for (const { p, size } of pits) {
@@ -47,19 +46,5 @@ function asteroid(seed: number): Float32Array {
       if (q < 1) h -= size * 0.34 * (1 - q * q); else if (q < 1.4) h += size * 0.07 * (1.4 - q) / 0.4;
     }
     return d.map((v, k) => v * h * stretch[k]) as P3;
-  };
-  const normal = (i: number, j: number): number[] => {
-    if (i === 0 || i === N) return [0, i ? -1 : 1, 0];
-    const a = at(i - 1, j), b = at(i + 1, j), c = at(i, j + M - 1), d = at(i, j + 1);
-    const u = b.map((v, k) => v - a[k]), v = d.map((w, k) => w - c[k]);
-    const n = [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]], l = Math.hypot(...n);
-    return n.map(w => w / l);
-  };
-  const grid = Array.from({ length: N + 1 }, (_, i) => Array.from({ length: M }, (_, j) => [...at(i, j), ...normal(i, j)]));
-  const out: number[] = [];
-  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
-    const k = (j + 1) % M;
-    out.push(...grid[i][j], ...grid[i + 1][j], ...grid[i + 1][k], ...grid[i][j], ...grid[i + 1][k], ...grid[i][k]);
-  }
-  return new Float32Array(out);
+  });
 }
