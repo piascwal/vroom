@@ -222,6 +222,17 @@ export const SCENES = {
     foliage: ['#2f7a62', '#1f5a52'], propDark: '#1c4350', propStone: '#4f7f86', trunk: '#2a4a40',
     fog: { color: '#11607c', start: 6, end: 150, max: 0.92 },
   },
+  cartoon: {
+    world3d: true,      // rendue en WebGL (gl/scenes/cartoon.ts) ; hormis `inkOutline` et `carColors`, tout ce qui suit est le repli en 2D
+    name: 'Cartoon', horizon: 0.40,
+    sky: ['#2f9df4', '#7fd0fb', '#d8f4ff'], ground: '#6cc644',
+    road: ['#5a5f7d', '#474b66'], edge: 'rgba(255,248,225,0.95)', dash: 'rgba(255,248,225,0.95)',
+    glow: '255,255,255', glowStrength: 0.15, particle: 'none', particleRGB: [255, 255, 255],
+    haze: null, decor: null, sun: { y: -0.17, r: 0.045, color: '#ffe14d' }, carLight: 0, inkOutline: 1.2,
+    carColors: ['#ff4b3e', '#2f9bff', '#ffc928', '#ff7fb0', '#35c46a', '#ff8a2b', '#9a6bff'],
+    props: ['oak', 'shrub', 'oak', 'shrub'], nearSparse: 0.4, propsFar: ['oak', 'oak', 'shrub'], farSparse: 0.6,
+    foliage: ['#4fb53a', '#3b9a35'], propDark: '#5a4632', propStone: '#a9adc0', trunk: '#8a5a34',
+  },
   // Seule scène qui ne cherche pas le réalisme : tout y est cubique, aux couleurs franches,
   // et l'image entière est ramenée à une grille de gros pixels avant d'être affichée. Les
   // éléments sont volontairement génériques (arbre cubique, cactus, torche, barrière de

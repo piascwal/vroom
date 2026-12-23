@@ -267,6 +267,7 @@ layout(location=4) in vec4 iPlace; layout(location=5) in vec2 iTurn;
 uniform float uThin;                                  // fils : demi-épaisseur minimale, en pixels CSS
 uniform float uSpin;                                  // rotation sur soi-même (rad/s), propre à chaque objet selon son numéro
 uniform vec4 uSwim;                                   // nage : rayon du cercle (m), vitesse (rad/s), ondulation du corps, battement des ailes (< 0 : pulsation)
+uniform vec2 uOutline;                                // contour dessiné : épaisseur (fraction de la taille), plafond (px CSS) ; 0 : l'objet lui-même
 out vec3 vPos; out vec3 vNormal; out vec3 vLocal; flat out float vTag;     // vTag : numéro libre de l'objet ; vLocal : position dans l'objet, avant rotation
 void main() {
   float turn = iTurn.x + uTime * uSpin * (fract(iTurn.y * 0.381966) * 2.0 - 1.0);
@@ -286,6 +287,12 @@ void main() {
   vPos = foot + q * iPlace.w;
   // la normale d'un fil est son travers : il garde ainsi une épaisseur visible, sans pointillés
   if (uThin > 0.0) vPos += vNormal * max(0.013, uThin * vPos.z / uCam.x);
+  if (uOutline.x > 0.0) {
+    // coque gonflée, dont le shader ne garde que l'envers ; trop fine pour être vue, on s'en passe
+    float px = min((0.010 + uOutline.x * iPlace.w) * uCam.x / max(vPos.z, 0.5), uOutline.y);
+    if (px < 0.3) { gl_Position = vec4(0, 0, 2, 1); return; }
+    vPos += normalize(vNormal) * px * max(vPos.z, 0.5) / uCam.x;
+  }
   vLocal = aPos; vTag = iTurn.y;
   gl_Position = project(vPos);
 }`;
