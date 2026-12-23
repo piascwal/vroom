@@ -11,6 +11,42 @@ import { drawAsteroids, meteors, planetCache, spaceBodies, spawnBody, updateSpac
 import { traffic } from './traffic';
 import { easedStops, mix, rgba, verticalStrip } from './paint';
 import { drawVehicle } from './vehicles';
+import { drawWorld3d, hideWorld3d } from './vision3d';
+
+// Véhicules devant nous, du plus loin au plus proche. `proj` est la caméra de la route : demi-
+// chaussée, axe et ligne d'écran en fonction de tt.
+function drawTraffic(sc, proj){
+  const ahead = traffic.filter(v => v.dist > 3.2).sort((a, b) => b.dist - a.dist);
+  ahead.forEach(v => {
+    const tt = camNear / v.dist;
+    if(tt < 0.015 || tt > 1.7) return;
+    const half = proj.half(tt);
+    const pxPerMetre = half / 4;              // demi-route ≈ 4 m
+    const carW = v.width * pxPerMetre;
+    if(carW < 1.2) return;
+    const carH = v.height * pxPerMetre;
+    const cx = proj.center(tt) + v.lane * half;
+    const groundY = proj.row(tt);
+    const fade = Math.min(1, 0.25 + tt * 3);
+    if(sc.wet){
+      // reflets des feux arrière étirés sur le bitume mouillé, sous la voiture
+      const lx = v.racing ? [0] : [-0.36, 0.36];
+      lx.forEach(f => {
+        const rx = cx + f * carW, rw = carW * (v.racing ? 0.12 : 0.16), rh = carH * 1.8;
+        const rg = visctx.createLinearGradient(0, groundY, 0, groundY + rh);
+        rg.addColorStop(0, `rgba(255,60,40,${0.45 * fade})`); rg.addColorStop(1, 'rgba(255,60,40,0)');
+        visctx.fillStyle = rg; visctx.fillRect(rx - rw / 2, groundY, rw, rh);
+      });
+    }
+    drawVehicle(visctx, v, cx, groundY, carW, carH, fade, sc.carLight);
+    if(sc.wet && carW > 6){
+      // gerbe d'eau soulevée par les roues
+      visctx.globalAlpha = 0.45 * fade;
+      visctx.drawImage(GLOW_MIST, cx - carW * 0.85, groundY - carH * 0.55, carW * 1.7, carH * 0.75);
+      visctx.globalAlpha = 1;
+    }
+  });
+}
 
 export function drawVision(speedKmh, throttle, running, dt, kick, curve){
   const W = visctx.canvas.width, H = visctx.canvas.height;
@@ -44,6 +80,19 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
   const roadHalfAt = tt => roadHalfTop + roadSlope * Math.max(0, Math.min(1.6, tt));
   const rowY = tt => vpY + (H - vpY) * tt;
   const farX = roadCenterAt(0); // point de fuite réel, décalé par le virage
+
+  // Paysage en vraie 3D : la toile WebGL porte tout le décor, ce canevas-ci ne garde que les
+  // véhicules, posés sur la même route puisque la caméra est la même.
+  if(sc.world3d){
+    const drawn = drawWorld3d({
+      width: W, height: H, focal: roadSlope * camNear / 4, eye: 4 * (H - vpY) / roadSlope, nearDist: camNear,
+      bend: bendAt(0), heading: headingState.worldHeading * Math.PI / 180, travelled, time: performance.now() / 1000,
+    }, visionCanvas);
+    if(drawn){
+      if(running) drawTraffic(sc, { half: roadHalfAt, center: roadCenterAt, row: rowY });
+      return;
+    }
+  } else hideWorld3d();
 
   // Projecteur commun aux volumes : latéral et hauteur en mètres, distance en mètres.
   // Chaque sommet passe par ici avec SA distance, d'où la vraie perspective — et la
@@ -1089,38 +1138,7 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
   // pour qu'une traînée ne traverse pas une voiture qu'on est en train de doubler.
   // La perspective est celle d'une vraie caméra (tt = distance de référence / distance),
   // donc un véhicule doublé grossit vite puis sort par le bas de l'écran.
-  if(running){
-    const ahead = traffic.filter(v => v.dist > 3.2).sort((a, b) => b.dist - a.dist);
-    ahead.forEach(v => {
-      const tt = camNear / v.dist;
-      if(tt < 0.015 || tt > 1.7) return;
-      const half = roadHalfAt(tt);
-      const pxPerMetre = half / 4;              // demi-route ≈ 4 m
-      const carW = v.width * pxPerMetre;
-      if(carW < 1.2) return;
-      const carH = v.height * pxPerMetre;
-      const cx = roadCenterAt(tt) + v.lane * half;
-      const groundY = rowY(tt);
-      const fade = Math.min(1, 0.25 + tt * 3);
-      if(sc.wet){
-        // reflets des feux arrière étirés sur le bitume mouillé, sous la voiture
-        const lx = v.racing ? [0] : [-0.36, 0.36];
-        lx.forEach(f => {
-          const rx = cx + f * carW, rw = carW * (v.racing ? 0.12 : 0.16), rh = carH * 1.8;
-          const rg = visctx.createLinearGradient(0, groundY, 0, groundY + rh);
-          rg.addColorStop(0, `rgba(255,60,40,${0.45 * fade})`); rg.addColorStop(1, 'rgba(255,60,40,0)');
-          visctx.fillStyle = rg; visctx.fillRect(rx - rw / 2, groundY, rw, rh);
-        });
-      }
-      drawVehicle(visctx, v, cx, groundY, carW, carH, fade, sc.carLight);
-      if(sc.wet && carW > 6){
-        // gerbe d'eau soulevée par les roues
-        visctx.globalAlpha = 0.45 * fade;
-        visctx.drawImage(GLOW_MIST, cx - carW * 0.85, groundY - carH * 0.55, carW * 1.7, carH * 0.75);
-        visctx.globalAlpha = 1;
-      }
-    });
-  }
+  if(running) drawTraffic(sc, { half: roadHalfAt, center: roadCenterAt, row: rowY });
 
   // --- halo au point de fuite (feux lointains), discret en plein jour --------------------
   const gs = sc.glowStrength;

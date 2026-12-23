@@ -27,6 +27,7 @@ dans la voiture, passer par le site déployé.
 | `src/audio/` | `synth.ts` (graphe Web Audio, mise à jour par image), `engine-dsp.ts` (le moteur synthétisé combustion par combustion, calcul pur), `engine-processor.ts` (l'AudioWorklet qui le fait tourner), `engine-wave.ts` (ancienne table d'onde, gardée en appoint), `fx.ts` (pétarades, démarreur, nitro, tonnerre, tampons de bruit) |
 | `src/gps/` | `geo.ts` (vitesse GPS), `heading.ts` (cap et courbure), `geo-math.ts` (cap et distance entre deux points) |
 | `src/render/` | `gauges.ts` (compteurs), `camera.ts`, `vision.ts` (la route, image par image), `scenes.ts` (les paysages), `scenery.ts`, `landscapes.ts`, `mesh3d.ts`, `space.ts`, `traffic.ts`, `vehicles.ts`, `sprites.ts`, `paint.ts` |
+| `src/render/gl/` | paysages en 3D (WebGL2), chargés à la demande par `vision3d.ts` : `world3d.ts` (la toile, la résolution adaptative), `mountain.ts` (la scène Montagne), `mountain-shaders.ts`, `mountain-terrain.ts` (relief et forêt, calcul pur), `fir.ts` (géométrie des sapins et des rochers), `noise.ts`, `gl-utils.ts` |
 | `src/ui/` | `menus.ts`, `controls.ts`, `debug.ts`, `workshop.ts` (atelier son), `dom.ts` |
 
 ## Trois règles
@@ -52,6 +53,22 @@ en tête du fichier. Il tourne dans un AudioWorklet ; l'ancienne synthèse par t
 reste en appoint discret, et seule si le navigateur ne connaît pas les AudioWorklets.
 Ajouter `?son=ancien` à l'adresse du cockpit fait entendre l'ancienne synthèse seule, pour
 comparer.
+
+## Les paysages en 3D
+
+Une scène qui porte `world3d: true` dans `scenes.ts` est rendue en WebGL2, sans bibliothèque,
+sur une toile glissée sous `#visionCanvas`. Le canevas 2D devient transparent et ne dessine plus
+que les véhicules : les deux partagent la même caméra (`project` dans `mountain-shaders.ts`
+reprend focale, hauteur d'œil, horizon et courbure de `camera.ts` et `vision.ts`), donc toute
+modification de l'une doit être reportée dans l'autre.
+
+Si WebGL2 manque, si le rendu serait logiciel, si l'appareil reste sous 24 images/s ou si le contexte est perdu, la scène repasse
+d'elle-même à son ancien dessin 2D. `?rendu=2d` force ce dessin, pour comparer ;
+`?rendu=3d` force la 3D même sans carte graphique.
+
+L'horizon de la scène Montagne (`src/assets/massif.webp`) est calculé d'avance par
+`tools/paysages/massif.mjs` : relief érodé par l'eau, neige selon la pente, forêts, ombres. Le
+soleil y est figé ; `MOUNTAIN_SUN` dans `mountain.ts` doit rester le même.
 
 ## Typage
 

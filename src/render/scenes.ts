@@ -42,6 +42,7 @@ export const SCENES = {
   },
   montagne: {
     name: 'Montagne', horizon: 0.40,
+    world3d: true,      // rendue en WebGL (gl/mountain.ts) ; tout ce qui suit est le repli en 2D
     sky: ['#4f76a4', '#8fb0cf', '#d9e6ef'], ground: '#e4ebf2',
     road: ['#565c64', '#33383f'], edge: 'rgba(238,242,248,0.86)', dash: 'rgba(244,246,250,0.9)',
     glow: '255,255,255', glowStrength: 0, particle: 'snow', particleRGB: [255, 255, 255],
