@@ -24,11 +24,11 @@ export interface SceneSpec {
   sun: { az: number; el: number };
   /** Vitesse (1/s) à laquelle le paysage revient face à la voiture après un virage ; 0 : jamais. */
   follow?: number;
-  /** Image de 360°, transparente au-dessus de l'horizon, et sa hauteur angulaire en radians. */
+  /** Image de 360°, transparente au-dessus de l'horizon, et sa hauteur angulaire en radians. Hauteur 0 : `look` lit l'image lui-même. */
   panorama: { url: string; height: number };
-  /** Hauteur du sol, et couverture végétale 0..1 (sous-bois, champs… selon le shader de sol). */
-  ground(lat: number, s: number): number;
-  cover(lat: number, s: number): number;
+  /** Hauteur du sol, et couverture végétale 0..1 (sous-bois, champs… selon le shader de sol) ; sans elles, la route flotte dans le vide. */
+  ground?(lat: number, s: number): number;
+  cover?(lat: number, s: number): number;
   /** Variétés de plantes : géométrie (voir plants.ts) et demi-largeur en fraction de la hauteur. */
   plants: { geometry: Float32Array; half: number }[];
   plantsOf(chunk: number): PlantSpot[];
@@ -36,9 +36,9 @@ export interface SceneSpec {
   leafTexture?(): HTMLCanvasElement;
   /**
    * Objets pleins ; `uKind` vaut leur rang dans le shader. `behind` : encore dessinés à cette distance derrière la voiture ;
-   * `thin` : fils, jamais plus fins que ce nombre de pixels de part et d'autre de leur axe.
+   * `spin` : tournent sur eux-mêmes, au plus à cette vitesse (rad/s) ; `thin` : fils, jamais plus fins que ce nombre de pixels de part et d'autre de leur axe.
    */
-  solids: { mesh: Float32Array; range: number; shadow?: boolean; behind?: number; thin?: number; spotsOf(chunk: number): SolidSpot[] }[];
+  solids: { mesh: Float32Array; range: number; shadow?: boolean; behind?: number; thin?: number; spin?: number; spotsOf(chunk: number): SolidSpot[] }[];
   /** Herbes du premier plan : une même touffe répétée, qui s'efface à `range` mètres. */
   grass?: { geometry: Float32Array; range: number; spotsOf(chunk: number): PlantSpot[] };
   /** Catadioptres et lampes. */
@@ -89,7 +89,7 @@ function blankCanvas(): HTMLCanvasElement {
 
 export class RoadScene {
   private readonly gl: GL;
-  private readonly sky: Program; private readonly ground: Program; private readonly road: Program;
+  private readonly sky: Program; private readonly ground: Program | null; private readonly road: Program;
   private readonly plant: Program; private readonly far: Program; private readonly shadow: Program;
   private readonly solid: Program; private readonly solidShadow: Program; private readonly particle: Program;
   private readonly glare: Program | null;
@@ -114,7 +114,7 @@ export class RoadScene {
     const { look } = spec, varieties = `#define VARIANTS ${Math.max(1, spec.plants.length)}\n`;
     const grid = `#define COLS ${COLS}\n#define ROWS ${ROWS}\n`;
     this.sky = makeProgram(gl, S.SKY_VS, S.skyFragment(look));
-    this.ground = makeProgram(gl, grid + S.GROUND_VS, S.groundFragment(look));
+    this.ground = spec.ground ? makeProgram(gl, grid + S.GROUND_VS, S.groundFragment(look)) : null;
     this.road = makeProgram(gl, S.ROAD_VS, S.roadFragment(look));
     this.plant = makeProgram(gl, S.PLANT_VS, S.plantFragment(look));
     this.far = makeProgram(gl, varieties + S.FAR_VS, S.farFragment(look));
@@ -286,8 +286,8 @@ export class RoadScene {
       if (this.rowOf[slot] === i) continue;
       this.rowOf[slot] = i;
       for (let c = 0; c < COLS; c++) {
-        line[c * 2] = this.spec.ground(LATS[c], i * ROW_STEP);
-        line[c * 2 + 1] = this.spec.cover(LATS[c], i * ROW_STEP);
+        line[c * 2] = this.spec.ground!(LATS[c], i * ROW_STEP);
+        line[c * 2 + 1] = this.spec.cover?.(LATS[c], i * ROW_STEP) ?? 0;
       }
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, slot, COLS, 1, gl.RG, gl.FLOAT, line);
     }
@@ -350,7 +350,7 @@ export class RoadScene {
     const sun = [Math.sin(az) * ce, Math.sin(spec.sun.el), Math.cos(az) * ce];
     const shadowMat = this.shadowMatrix(sun, view.travelled);
     const firstRow = Math.floor(view.travelled / ROW_STEP) - BEHIND, current = Math.floor(view.travelled / CHUNK);
-    this.updateGround(firstRow);
+    if (this.ground) this.updateGround(firstRow);
     this.updateChunks(current);
 
     const halves = new Float32Array(spec.plants.length ? spec.plants.map(p => p.half) : [0]);
@@ -363,8 +363,11 @@ export class RoadScene {
       gl.uniformMatrix4fv(p.u('uShadowMat'), false, shadowMat);
       gl.uniform1i(p.u('uShadow'), 0); gl.uniform1i(p.u('uNoise'), 1);
       gl.uniform1fv(p.u('uHalves'), halves);
+      gl.uniform1i(p.u('uPano'), 5); gl.uniform2f(p.u('uPanoState'), this.panoFade, spec.panorama.height);
+      gl.uniform1f(p.u('uHeading'), heading); gl.uniform1f(p.u('uTime'), view.time % 3600); gl.uniform1f(p.u('uPixel'), pixel);
       return p;
     };
+    const pixel = view.width / pixelWidth;
     const texture = (unit: number, tex: WebGLTexture | null): void => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); };
     const visible = [...this.chunks.values()].sort((a, b) => a.index - b.index);
     const zOf = (c: Chunk): number => c.index * CHUNK - view.travelled;
@@ -412,7 +415,7 @@ export class RoadScene {
     // --- image : du plus proche au plus lointain, le tampon de profondeur écarte le reste
     gl.viewport(0, 0, pixelWidth, pixelHeight);
     gl.clear(gl.DEPTH_BUFFER_BIT);
-    texture(0, this.shadowTex); texture(1, this.noise);
+    texture(0, this.shadowTex); texture(1, this.noise); texture(5, this.pano);
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
 
     // plantes proches
@@ -446,15 +449,17 @@ export class RoadScene {
       }
     }
     const solid = use(this.solid);
-    drawSolids(() => true, k => { gl.uniform1f(solid.u('uKind'), k); gl.uniform1f(solid.u('uThin'), spec.solids[k].thin ?? 0); });
+    drawSolids(() => true, k => { gl.uniform1f(solid.u('uKind'), k); gl.uniform1f(solid.u('uThin'), spec.solids[k].thin ?? 0); gl.uniform1f(solid.u('uSpin'), spec.solids[k].spin ?? 0); });
     // sol
-    const ground = use(this.ground);
-    texture(4, this.heights); gl.uniform1i(ground.u('uHeights'), 4);
-    gl.uniform1fv(ground.u('uLats'), LATS);
-    gl.uniform3f(ground.u('uGrid'), firstRow * ROW_STEP - view.travelled, ((firstRow % ROWS) + ROWS) % ROWS, ROW_STEP);
-    gl.bindVertexArray(this.groundVao);
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    gl.drawElements(gl.TRIANGLES, this.groundCount, gl.UNSIGNED_SHORT, 0);
+    if (this.ground) {
+      const ground = use(this.ground);
+      texture(4, this.heights); gl.uniform1i(ground.u('uHeights'), 4);
+      gl.uniform1fv(ground.u('uLats'), LATS);
+      gl.uniform3f(ground.u('uGrid'), firstRow * ROW_STEP - view.travelled, ((firstRow % ROWS) + ROWS) % ROWS, ROW_STEP);
+      gl.bindVertexArray(this.groundVao);
+      gl.drawElements(gl.TRIANGLES, this.groundCount, gl.UNSIGNED_SHORT, 0);
+    }
     // route, dont le bord se fond dans l'accotement
     use(this.road);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
@@ -476,15 +481,10 @@ export class RoadScene {
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     // ciel et horizon, là où rien n'a été peint
     gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
-    const sky = use(this.sky);
-    texture(2, this.pano); gl.uniform1i(sky.u('uPano'), 2);
-    gl.uniform2f(sky.u('uPanoState'), this.panoFade, spec.panorama.height);
-    gl.uniform1f(sky.u('uHeading'), heading); gl.uniform1f(sky.u('uTime'), view.time);
-    gl.uniform1f(sky.u('uPixel'), view.width / pixelWidth);
+    use(this.sky);
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.BLEND);
-    const pixel = view.width / pixelWidth;
     // points lumineux
     if (this.glow && spec.glows) {
       const { range } = spec.glows, data: number[] = [];
@@ -493,7 +493,7 @@ export class RoadScene {
         if (z > 2 && z < range) data.push(g.lat, g.y, z, g.size, ...g.tint, g.half);
       }
       const glow = use(this.glow);
-      gl.uniform1f(glow.u('uPixel'), pixel); gl.uniform1f(glow.u('uRange'), range);
+      gl.uniform1f(glow.u('uRange'), range);
       gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ZERO, gl.ONE);
       gl.bindVertexArray(this.glowVao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.glowBuffer);
@@ -503,7 +503,6 @@ export class RoadScene {
     }
     // particules
     const particle = use(this.particle);
-    gl.uniform1f(particle.u('uTime'), view.time % 3600); gl.uniform1f(particle.u('uPixel'), pixel);
     gl.uniform1f(particle.u('uFall'), spec.particles.fall); gl.uniform3fv(particle.u('uTint'), spec.particles.tint);
     gl.bindVertexArray(this.particleVao);
     gl.drawArrays(gl.POINTS, 0, spec.particles.count);
@@ -511,7 +510,7 @@ export class RoadScene {
     if (this.glare) {
       gl.disable(gl.DEPTH_TEST);
       gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ZERO, gl.ONE);
-      gl.uniform1f(use(this.glare).u('uPixel'), pixel);
+      use(this.glare);
       gl.bindVertexArray(this.empty);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.enable(gl.DEPTH_TEST);

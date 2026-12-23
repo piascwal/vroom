@@ -99,9 +99,6 @@ void main() {
   color = vec4(encode(haze(c, d)), a);
 }`,
 
-  leaf: 'vec4 leaf(vec2 uv, vec3 n, out float thin) { thin = 0.0; return vec4(0); }\n',
-  leafLight: 'vec3 leafLight(vec3 albedo, vec3 n, float ao, float sh, float thin) { return albedo; }\n',
-
   solid: /* glsl */ `
 uniform float uKind;
 in vec3 vPos; in vec3 vNormal; in vec3 vLocal; flat in float vTag;
