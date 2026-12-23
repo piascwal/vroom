@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CHUNK, ROAD_CLEAR, groundHeight, rocksOf, treesOf } from '../src/render/gl/mountain-terrain';
+import { CHUNK } from '../src/render/gl/road-scene';
+import { ROAD_CLEAR, groundHeight, rocksOf, treesOf } from '../src/render/gl/scenes/mountain-terrain';
 
 describe('relief de la scène Montagne', () => {
   it('ne déborde jamais sur la chaussée', () => {

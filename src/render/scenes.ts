@@ -42,7 +42,7 @@ export const SCENES = {
   },
   montagne: {
     name: 'Montagne', horizon: 0.40,
-    world3d: true,      // rendue en WebGL (gl/mountain.ts) ; tout ce qui suit est le repli en 2D
+    world3d: true,      // rendue en WebGL (gl/scenes/mountain.ts) ; tout ce qui suit est le repli en 2D
     sky: ['#4f76a4', '#8fb0cf', '#d9e6ef'], ground: '#e4ebf2',
     road: ['#565c64', '#33383f'], edge: 'rgba(238,242,248,0.86)', dash: 'rgba(244,246,250,0.9)',
     glow: '255,255,255', glowStrength: 0, particle: 'snow', particleRGB: [255, 255, 255],
@@ -72,6 +72,7 @@ export const SCENES = {
     },
   },
   sunset: {
+    world3d: true,      // rendue en WebGL (gl/scenes/sunset.ts) ; tout ce qui suit est le repli en 2D
     name: 'Coucher de soleil', horizon: 0.40,
     sky: ['#171230', '#352049', '#7c3656', '#cb5b48', '#f2914a', '#ffcf7f'], ground: '#5a3a24',
     road: ['#5a443c', '#1e1614'], edge: 'rgba(255,214,170,0.75)', dash: 'rgba(255,236,210,0.8)',

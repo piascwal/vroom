@@ -1,18 +1,49 @@
-// Scène Montagne en 3D (WebGL2) : ciel, massif lointain, relief enneigé, sapins, route.
+// Un paysage en 3D (WebGL2) : ciel, horizon, relief, plantes, objets, route.
 //
-// Le massif est une image panoramique calculée d'avance (tools/paysages/massif.mjs), placée au
-// cap de la voiture. Tout le reste est de la géométrie, éclairée par un seul soleil, fixe dans
-// le monde : quand on tourne, la lumière et les ombres tournent avec le paysage.
+// L'horizon est une image panoramique calculée d'avance (tools/paysages/), placée au cap de la
+// voiture. Tout le reste est de la géométrie, éclairée par un seul soleil, fixe dans le monde :
+// quand on tourne, la lumière et les ombres tournent avec le paysage. Ce qui distingue une scène
+// d'une autre tient dans sa `SceneSpec` (dossier scenes/).
 import { bindFloats, makeProgram, mipmapped, staticBuffer, type GL, type Program } from './gl-utils';
-import { FIR_FLOATS, FIR_HALF_WIDTH, branchTexture, firGeometry, rockGeometry } from './fir';
 import { fbm2, hash2 } from './noise';
-import { CHUNK, forestDensity, groundHeight, rocksOf, treesOf, type RockSpot, type TreeSpot } from './mountain-terrain';
-import * as S from './mountain-shaders';
-import massifUrl from '../../assets/massif.webp';
+import { PLANT_FLOATS } from './plants';
+import * as S from './shaders';
 
-/** Azimut (cap 0 = droit devant au départ) et hauteur du soleil : ceux du massif calculé. */
-const MOUNTAIN_SUN = { az: -78 * Math.PI / 180, el: 25 * Math.PI / 180 };
-const PANO_HEIGHT = 512 / 8192 * Math.PI * 2;     // hauteur angulaire de l'image du massif
+/** Longueur d'une tranche de décor, en mètres de route. */
+export const CHUNK = 64;
+
+export interface PlantSpot { lat: number; y: number; s: number; h: number; variant: number; mirror: number; tone: number }
+export interface SolidSpot { lat: number; y: number; s: number; size: number; yaw: number }
+
+export interface SceneSpec {
+  look: S.Look;
+  /** Azimut (0 : droit devant au départ) et hauteur, en radians. Le panorama doit avoir le même soleil. */
+  sun: { az: number; el: number };
+  /** Vitesse (1/s) à laquelle le paysage revient face à la voiture après un virage ; 0 : jamais. */
+  follow?: number;
+  /** Image de 360°, transparente au-dessus de l'horizon, et sa hauteur angulaire en radians. */
+  panorama: { url: string; height: number };
+  /** Hauteur du sol, et couverture végétale 0..1 (sous-bois, champs… selon le shader de sol). */
+  ground(lat: number, s: number): number;
+  cover(lat: number, s: number): number;
+  /** Variétés de plantes : géométrie (voir plants.ts) et demi-largeur en fraction de la hauteur. */
+  plants: { geometry: Float32Array; half: number }[];
+  plantsOf(chunk: number): PlantSpot[];
+  /** Texture commune aux feuillages, lue par `look.leaf`. */
+  leafTexture(): HTMLCanvasElement;
+  /** Objets pleins ; `uKind` vaut leur rang dans le shader. */
+  solids: { mesh: Float32Array; range: number; shadow?: boolean; spotsOf(chunk: number): SolidSpot[] }[];
+  /** Herbes du premier plan : une même touffe répétée, qui s'efface à `range` mètres. */
+  grass?: { geometry: Float32Array; range: number; spotsOf(chunk: number): PlantSpot[] };
+  /**
+   * Boîte couverte par la carte d'ombres, vue du soleil : demi-largeur, demi-profondeur le long
+   * des rayons, demi-hauteur `rise` (par défaut `half` ; bien moindre sous un soleil rasant) et
+   * distance de son centre devant la voiture.
+   */
+  shadow: { half: number; depth: number; rise?: number; ahead?: number };
+  particles: { count: number; tint: [number, number, number]; fall: number };
+}
+
 const WRAP = 3072;                                // les motifs répétés le long de la route divisent tous cette longueur
 
 const ROWS = 324, ROW_STEP = 2, BEHIND = 4;       // lignes de relief : 2 m, dont 4 derrière la voiture
@@ -22,11 +53,9 @@ const LATS = ((): Float32Array => {
 })();
 const COLS = LATS.length;
 
-const VARIANTS = 3;
-const NEAR_IN = 46, NEAR_OUT = 38;                // au-delà, la géométrie du sapin laisse place à son image
+const NEAR_IN = 46, NEAR_OUT = 38;                // au-delà, la géométrie d'une plante laisse place à son image
 const CHUNKS_AHEAD = 10, CHUNKS_BEHIND = 1;
-const SHADOW_SIZE = 2048, SHADOW_HALF = 78;       // carte d'ombres : carré de 156 m devant la voiture
-const FLAKES = 420;
+const SHADOW_SIZE = 2048;
 
 /** Tout ce que la scène doit savoir d'une image à dessiner ; longueurs d'écran en pixels CSS. */
 export interface View {
@@ -38,39 +67,47 @@ export interface View {
   time: number;            // secondes
 }
 
-interface Chunk { index: number; trees: TreeSpot[]; rocks: RockSpot[]; vao: WebGLVertexArrayObject; buffer: WebGLBuffer }
+const PLANT_LAYOUT: [number, number][] = [[0, 3], [1, 3], [2, 2], [3, 1]];
 
-export class MountainScene {
+interface Mesh { vao: WebGLVertexArrayObject; instances: WebGLBuffer; count: number }
+interface Layer { vao: WebGLVertexArrayObject; buffer: WebGLBuffer }
+interface Chunk { index: number; plants: PlantSpot[]; solids: SolidSpot[][]; grass: number; far: Layer; near: Layer | null }
+
+export class RoadScene {
   private readonly gl: GL;
   private readonly sky: Program; private readonly ground: Program; private readonly road: Program;
-  private readonly fir: Program; private readonly far: Program; private readonly shadow: Program;
-  private readonly solid: Program; private readonly flake: Program;
+  private readonly plant: Program; private readonly far: Program; private readonly shadow: Program;
+  private readonly solid: Program; private readonly solidShadow: Program; private readonly particle: Program;
+  private readonly glare: Program | null;
   private readonly empty: WebGLVertexArrayObject;
   private readonly groundVao: WebGLVertexArrayObject; private readonly groundCount: number;
   private readonly heights: WebGLTexture;
   private readonly rowOf = new Int32Array(ROWS).fill(-2147483648);
-  private readonly noise: WebGLTexture; private readonly branch: WebGLTexture;
+  private readonly noise: WebGLTexture; private readonly leaf: WebGLTexture;
   private readonly farA: WebGLTexture; private readonly farB: WebGLTexture;
   private readonly pano: WebGLTexture; private panoFade = 0; private panoReady = false;
   private readonly shadowTex: WebGLTexture; private readonly shadowFbo: WebGLFramebuffer;
-  private readonly firs: { vao: WebGLVertexArrayObject; instances: WebGLBuffer; count: number }[] = [];
-  private readonly rock: { vao: WebGLVertexArrayObject; instances: WebGLBuffer; count: number };
-  private readonly pole: { vao: WebGLVertexArrayObject; instances: WebGLBuffer; count: number };
-  private readonly flakeVao: WebGLVertexArrayObject;
+  private readonly plants: Mesh[]; private readonly solids: Mesh[];
+  private readonly grassBuffer: WebGLBuffer | null; private readonly grassCount: number;
+  private readonly particleVao: WebGLVertexArrayObject;
   private readonly chunks = new Map<number, Chunk>();
   private lastTime = 0;
+  private settled: number | null = null;            // cap auquel le paysage est revenu (voir `follow`)
 
-  constructor(gl: GL) {
+  constructor(gl: GL, private readonly spec: SceneSpec) {
     this.gl = gl;
+    const { look } = spec, varieties = `#define VARIANTS ${spec.plants.length}\n`;
     const grid = `#define COLS ${COLS}\n#define ROWS ${ROWS}\n`;
-    this.sky = makeProgram(gl, S.SKY_VS, S.SKY_FS);
-    this.ground = makeProgram(gl, grid + S.GROUND_VS, S.GROUND_FS);
-    this.road = makeProgram(gl, S.ROAD_VS, S.ROAD_FS);
-    this.fir = makeProgram(gl, S.FIR_VS, S.FIR_FS);
-    this.far = makeProgram(gl, S.FAR_VS, S.FAR_FS);
-    this.shadow = makeProgram(gl, S.SHADOW_VS, S.SHADOW_FS);
-    this.solid = makeProgram(gl, S.SOLID_VS, S.SOLID_FS);
-    this.flake = makeProgram(gl, S.FLAKE_VS, S.FLAKE_FS);
+    this.sky = makeProgram(gl, S.SKY_VS, S.skyFragment(look));
+    this.ground = makeProgram(gl, grid + S.GROUND_VS, S.groundFragment(look));
+    this.road = makeProgram(gl, S.ROAD_VS, S.roadFragment(look));
+    this.plant = makeProgram(gl, S.PLANT_VS, S.plantFragment(look));
+    this.far = makeProgram(gl, varieties + S.FAR_VS, S.farFragment(look));
+    this.shadow = makeProgram(gl, varieties + S.SHADOW_VS, S.SHADOW_FS);
+    this.solid = makeProgram(gl, S.SOLID_VS, S.solidFragment(look));
+    this.solidShadow = makeProgram(gl, S.SOLID_SHADOW_VS, S.SOLID_SHADOW_FS);
+    this.particle = makeProgram(gl, S.FLAKE_VS, S.FLAKE_FS);
+    this.glare = look.glare ? makeProgram(gl, S.SKY_VS, S.glareFragment(look)) : null;
     this.empty = gl.createVertexArray()!;
 
     // --- relief : un maillage fixe, dont les hauteurs sont lues dans une texture tournante
@@ -92,36 +129,29 @@ export class MountainScene {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 
     this.noise = this.makeNoise();
-    this.branch = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, this.branch);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, this.premultiplied(branchTexture()));
+    this.leaf = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, this.leaf);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, this.premultiplied(spec.leafTexture()));
     mipmapped(gl, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE);
 
-    // --- sapins : géométrie proche, puis leur image pour le lointain
-    for (let v = 0; v < VARIANTS; v++) {
-      const data = firGeometry(v), vao = gl.createVertexArray()!, instances = gl.createBuffer()!;
-      gl.bindVertexArray(vao);
-      bindFloats(gl, staticBuffer(gl, data), [[0, 3], [1, 3], [2, 2], [3, 1]]);
-      bindFloats(gl, instances, [[4, 4], [5, 3]], 1);
-      this.firs.push({ vao, instances, count: data.length / FIR_FLOATS });
-    }
-    [this.farA, this.farB] = this.bakeFirs();
-
-    // --- rochers et jalons
-    const solidMesh = (data: Float32Array): { vao: WebGLVertexArrayObject; instances: WebGLBuffer; count: number } => {
+    // --- plantes : géométrie proche, puis leur image pour le lointain ; objets pleins ; herbes
+    const mesh = (data: Float32Array, layout: [number, number][], instance: [number, number][]): Mesh => {
       const vao = gl.createVertexArray()!, instances = gl.createBuffer()!;
       gl.bindVertexArray(vao);
-      bindFloats(gl, staticBuffer(gl, data), [[0, 3], [1, 3]]);
-      bindFloats(gl, instances, [[4, 4], [5, 2]], 1);
-      return { vao, instances, count: data.length / 6 };
+      bindFloats(gl, staticBuffer(gl, data), layout);
+      bindFloats(gl, instances, instance, 1);
+      return { vao, instances, count: data.length / layout.reduce((n, [, size]) => n + size, 0) };
     };
-    this.rock = solidMesh(rockGeometry());
-    this.pole = solidMesh(poleGeometry());
+    this.plants = spec.plants.map(p => mesh(p.geometry, PLANT_LAYOUT, [[4, 4], [5, 3]]));
+    [this.farA, this.farB] = this.bakePlants();
+    this.solids = spec.solids.map(o => mesh(o.mesh, [[0, 3], [1, 3]], [[4, 4], [5, 2]]));
+    this.grassBuffer = spec.grass ? staticBuffer(gl, spec.grass.geometry) : null;
+    this.grassCount = spec.grass ? spec.grass.geometry.length / PLANT_FLOATS : 0;
 
-    // --- flocons
-    this.flakeVao = gl.createVertexArray()!;
-    gl.bindVertexArray(this.flakeVao);
-    bindFloats(gl, staticBuffer(gl, new Float32Array(FLAKES * 4).map((_, i) => hash2(i, 5, 7))), [[0, 4]]);
+    // --- particules
+    this.particleVao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.particleVao);
+    bindFloats(gl, staticBuffer(gl, new Float32Array(spec.particles.count * 4).map((_, i) => hash2(i, 5, 7))), [[0, 4]]);
 
     // --- carte d'ombres
     this.shadowTex = gl.createTexture()!;
@@ -139,17 +169,17 @@ export class MountainScene {
     gl.drawBuffers([gl.NONE]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-    // --- massif : l'image arrive en différé, le massif sort alors de la brume
+    // --- horizon : l'image arrive en différé, elle sort alors de la brume
     this.pano = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, this.pano);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-    void this.loadMassif();
+    void this.loadPanorama();
   }
 
-  private async loadMassif(): Promise<void> {
+  private async loadPanorama(): Promise<void> {
     const gl = this.gl, img = new Image();
-    img.src = massifUrl;
-    try { await img.decode(); } catch { return; }          // sans l'image, la vallée reste dans la brume
+    img.src = this.spec.panorama.url;
+    try { await img.decode(); } catch { return; }          // sans l'image, l'horizon reste dans la brume
     if (gl.isContextLost()) return;
     const max = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
     const scale = Math.min(1, max / img.width);
@@ -192,9 +222,9 @@ export class MountainScene {
     return tex;
   }
 
-  /** Rend chaque variété de sapin, vue de face, dans deux images : matière et normales. */
-  private bakeFirs(): [WebGLTexture, WebGLTexture] {
-    const gl = this.gl, w = 512, h = 1024, W = w * VARIANTS;
+  /** Rend chaque variété de plante, vue de face, dans deux images : matière et normales. */
+  private bakePlants(): [WebGLTexture, WebGLTexture] {
+    const gl = this.gl, w = 512, h = 1024, W = w * this.plants.length;
     const fbo = gl.createFramebuffer()!, depth = gl.createRenderbuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     const make = (slot: number): WebGLTexture => {
@@ -212,13 +242,13 @@ export class MountainScene {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    const bake = makeProgram(gl, S.BAKE_VS, S.BAKE_FS);
+    const bake = makeProgram(gl, S.BAKE_VS, S.bakeFragment(this.spec.look));
     gl.useProgram(bake.program);
-    gl.uniform1f(bake.u('uHalf'), FIR_HALF_WIDTH);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.branch);
-    gl.uniform1i(bake.u('uBranch'), 0);
-    this.firs.forEach((f, i) => {
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.leaf);
+    gl.uniform1i(bake.u('uLeaf'), 0);
+    this.plants.forEach((f, i) => {
       gl.viewport(i * w, 0, w, h);
+      gl.uniform1f(bake.u('uHalf'), this.spec.plants[i].half);
       gl.bindVertexArray(f.vao);
       gl.drawArrays(gl.TRIANGLES, 0, f.count);
     });
@@ -237,8 +267,8 @@ export class MountainScene {
       if (this.rowOf[slot] === i) continue;
       this.rowOf[slot] = i;
       for (let c = 0; c < COLS; c++) {
-        line[c * 2] = groundHeight(LATS[c], i * ROW_STEP);
-        line[c * 2 + 1] = forestDensity(LATS[c], i * ROW_STEP);
+        line[c * 2] = this.spec.ground(LATS[c], i * ROW_STEP);
+        line[c * 2 + 1] = this.spec.cover(LATS[c], i * ROW_STEP);
       }
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, slot, COLS, 1, gl.RG, gl.FLOAT, line);
     }
@@ -248,31 +278,41 @@ export class MountainScene {
     const gl = this.gl;
     const spare: Chunk[] = [];
     for (const [i, c] of this.chunks) if (i < current - CHUNKS_BEHIND || i > current + CHUNKS_AHEAD) { this.chunks.delete(i); spare.push(c); }
+    const layer = (old: Layer | null | undefined): Layer => old ?? { vao: gl.createVertexArray()!, buffer: gl.createBuffer()! };
     for (let i = current - CHUNKS_BEHIND; i <= current + CHUNKS_AHEAD; i++) {
       if (this.chunks.has(i)) continue;
-      const trees = treesOf(i, VARIANTS).sort((a, b) => a.s - b.s);
       const old = spare.pop();
-      const vao = old?.vao ?? gl.createVertexArray()!, buffer = old?.buffer ?? gl.createBuffer()!;
-      gl.bindVertexArray(vao);
-      bindFloats(gl, buffer, [[4, 4], [5, 3]], 1);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(trees.flatMap(t => [t.lat, t.y, t.s, t.h, t.variant, t.mirror, t.tone])), gl.DYNAMIC_DRAW);
-      this.chunks.set(i, { index: i, trees, rocks: rocksOf(i), vao, buffer });
+      const plants = this.spec.plantsOf(i).sort((a, b) => a.s - b.s), far = layer(old?.far);
+      gl.bindVertexArray(far.vao);
+      bindFloats(gl, far.buffer, [[4, 4], [5, 3]], 1);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(plants.flatMap(t => [t.lat, t.y, t.s, t.h, t.variant, t.mirror, t.tone])), gl.DYNAMIC_DRAW);
+      let near: Layer | null = null, grass = 0;
+      if (this.spec.grass && this.grassBuffer) {
+        const tufts = this.spec.grass.spotsOf(i).sort((a, b) => a.s - b.s);
+        near = layer(old?.near); grass = tufts.length;
+        gl.bindVertexArray(near.vao);
+        bindFloats(gl, this.grassBuffer, PLANT_LAYOUT);
+        bindFloats(gl, near.buffer, [[4, 4], [5, 3]], 1);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tufts.flatMap(t => [t.lat, t.y, t.s, t.h, t.mirror, t.tone, 1])), gl.DYNAMIC_DRAW);
+      }
+      this.chunks.set(i, { index: i, plants, solids: this.spec.solids.map(o => o.spotsOf(i)), far, near, grass });
     }
-    for (const c of spare) { gl.deleteVertexArray(c.vao); gl.deleteBuffer(c.buffer); }
+    for (const c of spare) for (const l of [c.far, c.near]) if (l) { gl.deleteVertexArray(l.vao); gl.deleteBuffer(l.buffer); }
   }
 
   /** Matrice repère voiture → carte d'ombres (0..1), calée sur ses pixels pour ne pas scintiller. */
   private shadowMatrix(sun: number[], travelled: number): Float32Array {
     const right = [sun[2], 0, -sun[0]], l = Math.hypot(right[0], right[2]); right[0] /= l; right[2] /= l;
     const up = [sun[1] * right[2], sun[2] * right[0] - sun[0] * right[2], -sun[1] * right[0]];
-    const texel = 2 * SHADOW_HALF / SHADOW_SIZE, centre = [0, 0, SHADOW_HALF - 14], depth = 170;
-    const row = (axis: number[]): number[] => {
+    const { half, depth, rise = half, ahead = half - 14 } = this.spec.shadow, centre = [0, 0, ahead];
+    const row = (axis: number[], extent: number): number[] => {
+      const texel = 2 * extent / SHADOW_SIZE;
       const c = axis[0] * centre[0] + axis[1] * centre[1] + axis[2] * centre[2];
       const world = c + axis[2] * (travelled % WRAP);
       const snapped = c - (world - Math.floor(world / texel) * texel);
-      return [...axis.map(v => v / (2 * SHADOW_HALF)), 0.5 - snapped / (2 * SHADOW_HALF)];
+      return [...axis.map(v => v / (2 * extent)), 0.5 - snapped / (2 * extent)];
     };
-    const x = row(right), y = row(up);
+    const x = row(right, half), y = row(up, rise);
     const cz = sun[0] * centre[0] + sun[1] * centre[1] + sun[2] * centre[2];
     const z = [...sun.map(v => -v / (2 * depth)), 0.5 + cz / (2 * depth)];
     return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, x[3], y[3], z[3], 1]);
@@ -283,13 +323,18 @@ export class MountainScene {
     const dt = Math.max(0, Math.min(0.1, view.time - this.lastTime)); this.lastTime = view.time;
     if (this.panoReady) this.panoFade = Math.min(1, this.panoFade + dt / 0.8);
 
-    const az = MOUNTAIN_SUN.az - view.heading, ce = Math.cos(MOUNTAIN_SUN.el);
-    const sun = [Math.sin(az) * ce, Math.sin(MOUNTAIN_SUN.el), Math.cos(az) * ce];
+    const { spec } = this;
+    this.settled ??= spec.follow ? view.heading : 0;
+    this.settled += (view.heading - this.settled) * Math.min(1, dt * (spec.follow ?? 0));
+    const heading = view.heading - this.settled;
+    const az = spec.sun.az - heading, ce = Math.cos(spec.sun.el);
+    const sun = [Math.sin(az) * ce, Math.sin(spec.sun.el), Math.cos(az) * ce];
     const shadowMat = this.shadowMatrix(sun, view.travelled);
     const firstRow = Math.floor(view.travelled / ROW_STEP) - BEHIND, current = Math.floor(view.travelled / CHUNK);
     this.updateGround(firstRow);
     this.updateChunks(current);
 
+    const halves = new Float32Array(spec.plants.map(p => p.half));
     const use = (p: Program): Program => {
       gl.useProgram(p.program);
       gl.uniform4f(p.u('uCam'), view.focal, view.eye, view.horizon, view.nearDist);
@@ -298,7 +343,7 @@ export class MountainScene {
       gl.uniform1f(p.u('uS'), view.travelled % WRAP);
       gl.uniformMatrix4fv(p.u('uShadowMat'), false, shadowMat);
       gl.uniform1i(p.u('uShadow'), 0); gl.uniform1i(p.u('uNoise'), 1);
-      gl.uniform1f(p.u('uHalf'), FIR_HALF_WIDTH); gl.uniform1f(p.u('uVariants'), VARIANTS);
+      gl.uniform1fv(p.u('uHalves'), halves);
       return p;
     };
     const texture = (unit: number, tex: WebGLTexture | null): void => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); };
@@ -313,12 +358,36 @@ export class MountainScene {
     texture(0, null); texture(2, this.farA);
     const sh = use(this.shadow);
     gl.uniform1i(sh.u('uFarA'), 2);
+    // les arbres au-delà de la carte comptent aussi, si leur ombre y tombe
+    const reach = (spec.shadow.ahead ?? spec.shadow.half - 14) + spec.shadow.half + 20 / Math.tan(spec.sun.el);
     for (const c of visible) {
-      if (zOf(c) > SHADOW_HALF * 2 + 40) continue;
+      if (zOf(c) > reach) continue;
       gl.uniform1f(sh.u('uChunkZ'), zOf(c));
-      gl.bindVertexArray(c.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c.trees.length);
+      gl.bindVertexArray(c.far.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c.plants.length);
     }
+    const solidData = spec.solids.map((o, k) => {
+      const data: number[] = [];
+      for (const c of visible) for (const p of c.solids[k]) {
+        const z = zOf(c) + p.s;
+        if (z > (o.shadow ? -20 : 0) && z < o.range) data.push(p.lat, p.y, z, p.size, p.yaw, 0);
+      }
+      const { vao, instances } = this.solids[k];
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, instances);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
+      return data.length / 6;
+    });
+    const drawSolids = (only: (o: SceneSpec['solids'][number]) => boolean, before?: (k: number) => void): void => {
+      spec.solids.forEach((o, k) => {
+        if (!solidData[k] || !only(o)) return;
+        before?.(k);
+        gl.bindVertexArray(this.solids[k].vao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, this.solids[k].count, solidData[k]);
+      });
+    };
+    use(this.solidShadow);
+    drawSolids(o => !!o.shadow);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
     // --- image : du plus proche au plus lointain, le tampon de profondeur écarte le reste
@@ -327,40 +396,38 @@ export class MountainScene {
     texture(0, this.shadowTex); texture(1, this.noise);
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
 
-    // sapins proches
-    const near: number[][] = this.firs.map(() => []);
-    const rocks: number[] = [], poles: number[] = [];
+    // plantes proches
+    const near: number[][] = this.plants.map(() => []);
     for (const c of visible) {
       const z0 = zOf(c);
-      if (z0 > 130) break;
-      for (const t of c.trees) {
+      if (z0 > NEAR_IN) break;
+      for (const t of c.plants) {
         const z = z0 + t.s, d = Math.hypot(t.lat, z);
-        if (z < -1 || d > NEAR_IN) continue;
+        if (z < -4 || d > NEAR_IN) continue;
         near[t.variant].push(t.lat, t.y, z, t.h, t.mirror, t.tone, Math.min(1, (NEAR_IN - d) / (NEAR_IN - NEAR_OUT) * 2));
       }
-      for (const r of c.rocks) if (z0 + r.s > 0) rocks.push(r.lat, r.y, z0 + r.s, r.size, r.yaw, 0);
     }
-    const fir = use(this.fir);
-    texture(3, this.branch); gl.uniform1i(fir.u('uBranch'), 3);
-    this.firs.forEach((f, v) => {
+    const plant = use(this.plant);
+    texture(3, this.leaf); gl.uniform1i(plant.u('uLeaf'), 3);
+    gl.uniform1f(plant.u('uChunkZ'), 0); gl.uniform1f(plant.u('uRange'), 0);
+    this.plants.forEach((f, v) => {
       if (!near[v].length) return;
       gl.bindVertexArray(f.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, f.instances);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(near[v]), gl.DYNAMIC_DRAW);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, f.count, near[v].length / 7);
     });
-    // rochers, puis jalons à neige tous les 40 m
-    for (let i = Math.ceil(view.travelled / 40); i * 40 - view.travelled < 320; i++) {
-      for (const side of [-1, 1]) poles.push(side * 4.95, 0, i * 40 - view.travelled, 1, 0, 0);
+    if (spec.grass) {
+      gl.uniform1f(plant.u('uRange'), spec.grass.range);
+      for (const c of visible) {
+        if (!c.near || zOf(c) > spec.grass.range || zOf(c) + CHUNK < 0) continue;
+        gl.uniform1f(plant.u('uChunkZ'), zOf(c));
+        gl.bindVertexArray(c.near.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, this.grassCount, c.grass);
+      }
     }
     const solid = use(this.solid);
-    for (const [mesh, data, isPole] of [[this.rock, rocks, 0], [this.pole, poles, 1]] as const) {
-      gl.uniform1f(solid.u('uPole'), isPole);
-      gl.bindVertexArray(mesh.vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.instances);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.count, data.length / 6);
-    }
+    drawSolids(() => true, k => gl.uniform1f(solid.u('uKind'), k));
     // sol
     const ground = use(this.ground);
     texture(4, this.heights); gl.uniform1i(ground.u('uHeights'), 4);
@@ -369,13 +436,13 @@ export class MountainScene {
     gl.bindVertexArray(this.groundVao);
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.drawElements(gl.TRIANGLES, this.groundCount, gl.UNSIGNED_SHORT, 0);
-    // route, dont le bord enneigé se fond dans l'accotement
+    // route, dont le bord se fond dans l'accotement
     use(this.road);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 322);
     gl.disable(gl.BLEND);
-    // forêt
+    // plantes lointaines
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     const far = use(this.far);
     texture(2, this.farA); texture(3, this.farB);
@@ -384,39 +451,37 @@ export class MountainScene {
     for (const c of visible) {
       if (zOf(c) + CHUNK < 0) continue;
       gl.uniform1f(far.u('uChunkZ'), zOf(c));
-      gl.bindVertexArray(c.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c.trees.length);
+      gl.bindVertexArray(c.far.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c.plants.length);
     }
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    // ciel et massif, là où rien n'a été peint
+    // ciel et horizon, là où rien n'a été peint
     gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
     const sky = use(this.sky);
     texture(2, this.pano); gl.uniform1i(sky.u('uPano'), 2);
-    gl.uniform2f(sky.u('uPanoState'), this.panoFade, PANO_HEIGHT);
-    gl.uniform1f(sky.u('uHeading'), view.heading); gl.uniform1f(sky.u('uTime'), view.time);
+    gl.uniform2f(sky.u('uPanoState'), this.panoFade, spec.panorama.height);
+    gl.uniform1f(sky.u('uHeading'), heading); gl.uniform1f(sky.u('uTime'), view.time);
     gl.uniform1f(sky.u('uPixel'), view.width / pixelWidth);
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    // flocons
+    // particules
     gl.enable(gl.BLEND);
-    const flake = use(this.flake);
-    gl.uniform1f(flake.u('uTime'), view.time % 3600); gl.uniform1f(flake.u('uPixel'), view.width / pixelWidth);
-    gl.bindVertexArray(this.flakeVao);
-    gl.drawArrays(gl.POINTS, 0, FLAKES);
+    const particle = use(this.particle), pixel = view.width / pixelWidth;
+    gl.uniform1f(particle.u('uTime'), view.time % 3600); gl.uniform1f(particle.u('uPixel'), pixel);
+    gl.uniform1f(particle.u('uFall'), spec.particles.fall); gl.uniform3fv(particle.u('uTint'), spec.particles.tint);
+    gl.bindVertexArray(this.particleVao);
+    gl.drawArrays(gl.POINTS, 0, spec.particles.count);
+    // éblouissement : il s'ajoute à l'image sans jamais dépasser le blanc
+    if (this.glare) {
+      gl.disable(gl.DEPTH_TEST);
+      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ZERO, gl.ONE);
+      gl.uniform1f(use(this.glare).u('uPixel'), pixel);
+      gl.bindVertexArray(this.empty);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.DEPTH_TEST);
+    }
     gl.disable(gl.BLEND);
     gl.depthMask(true); gl.depthFunc(gl.LESS);
     gl.bindVertexArray(null);
   }
-}
-
-/** Jalon à neige : une perche octogonale de 2,4 m, sommet compris. */
-function poleGeometry(): Float32Array {
-  const out: number[] = [], r = 0.035, top = 2.4;
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * Math.PI * 2, b = (i + 1) / 8 * Math.PI * 2;
-    const A = [Math.cos(a), Math.sin(a)], B = [Math.cos(b), Math.sin(b)];
-    const v = (p: number[], y: number): number[] => [p[0] * r, y, p[1] * r, p[0], 0, p[1]];
-    out.push(...v(A, 0), ...v(B, 0), ...v(B, top), ...v(A, 0), ...v(B, top), ...v(A, top));
-  }
-  return new Float32Array(out);
 }
