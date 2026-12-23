@@ -1,174 +1,154 @@
-
+import cadranUrl from '../assets/barlow-semi-condensed-600.woff2';
 import { byId } from '../ui/dom';
+import { OUTER, SHADOW, SPAN, START_ANGLE, bakeBody, bakeFront, bakeNeedleShadow, bakePrint, drawNeedle } from './gauge-bake';
+import type { Surroundings } from './gauge-bake';
+import { SPEED_NEEDLE, SWEEP_S, TACH_NEEDLE, stepNeedle, sweepTarget } from './gauge-needle';
+import type { Needle } from './gauge-needle';
 
 // ---------------------------------------------------------------------
 // 4. GAUGES (canvas)
 // ---------------------------------------------------------------------
-const rpmCanvas = byId<HTMLCanvasElement>('rpmGauge');
-const spdCanvas = byId<HTMLCanvasElement>('spdGauge');
-export const rctx = rpmCanvas.getContext('2d')!;
-export const sctx = spdCanvas.getContext('2d')!;
+// Les matières sont calculées une fois par gauge-bake.ts, à la résolution de l'écran ; chaque
+// image ne fait que superposer ces calques et tourner l'aiguille.
 
 export interface GaugeOptions {
   value: number;
   max: number;
   redlineStart: number | null;
-  unitLabel: string;
   majorStep: number;
   isSpeed: boolean;
+  /** contact mis : éclaire le cadran, et balaye l'échelle à l'allumage */
+  running: boolean;
+  /** autorise le balayage à l'allumage (jamais en roulant : l'aiguille mentirait) */
+  sweep: boolean;
+  dt: number;
+  scene: Surroundings;
   /** 0..1 : flash de la pétarade sur le compte-tours */
   flash?: number;
 }
 
-export function drawGauge(ctx: CanvasRenderingContext2D, opts: GaugeOptions){
-  const {value, max, redlineStart, unitLabel, majorStep, isSpeed, flash = 0} = opts;
-  const W = ctx.canvas.width, H = ctx.canvas.height;
-  const cx = W/2, cy = H/2, r = W*0.38;
-  const startAngle = Math.PI * 0.75;
-  const endAngle = Math.PI * 2.25;
-  const span = endAngle - startAngle;
+export interface Gauge {
+  readonly ctx: CanvasRenderingContext2D;
+  readonly needle: Needle;
+  lit: number;
+  wasRunning: boolean;
+  sweepTime: number;
+  cssSize: number;
+  bakedKey: string;
+  printKey: string;
+  drawnKey: string;
+  layers: { body: HTMLCanvasElement; front: HTMLCanvasElement; shadow: HTMLCanvasElement; print?: HTMLCanvasElement; glow?: HTMLCanvasElement } | null;
+}
 
-  ctx.clearRect(0,0,W,H);
+const MAX_SIZE = 1200;             // pixels physiques : au-delà, plus rien de visible à gagner
 
-  // --- lunette métal brossé ---
-  const bezelOuter = r*1.16, bezelInner = r*1.0;
-  const bezelGrad = ctx.createLinearGradient(cx-bezelOuter, cy-bezelOuter, cx+bezelOuter, cy+bezelOuter);
-  bezelGrad.addColorStop(0.00, '#3a3f47');
-  bezelGrad.addColorStop(0.20, '#8f96a1');
-  bezelGrad.addColorStop(0.35, '#e4e8ec');
-  bezelGrad.addColorStop(0.50, '#4a4f57');
-  bezelGrad.addColorStop(0.65, '#1c1f24');
-  bezelGrad.addColorStop(0.80, '#767c86');
-  bezelGrad.addColorStop(1.00, '#2a2e34');
-  ctx.beginPath();
-  ctx.arc(cx, cy, bezelOuter, 0, Math.PI*2);
-  ctx.fillStyle = bezelGrad;
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(cx, cy, bezelInner, 0, Math.PI*2);
-  ctx.fillStyle = '#0a0b0d';
-  ctx.fill();
+function createGauge(id: string): Gauge {
+  return {
+    ctx: byId<HTMLCanvasElement>(id).getContext('2d')!,
+    needle: { pos: 0, vel: 0 }, lit: 0, wasRunning: false, sweepTime: SWEEP_S,
+    cssSize: 0, bakedKey: '', printKey: '', drawnKey: '', layers: null,
+  };
+}
+export const rpmGauge = createGauge('rpmGauge');
+export const spdGauge = createGauge('spdGauge');
 
-  // rivets aux 4 points cardinaux
-  [0, Math.PI/2, Math.PI, Math.PI*1.5].forEach(a => {
-    const rx = cx + Math.cos(a) * (bezelOuter+bezelInner)/2;
-    const ry = cy + Math.sin(a) * (bezelOuter+bezelInner)/2;
-    const rg = ctx.createRadialGradient(rx-1.2, ry-1.2, 0.4, rx, ry, r*0.028);
-    rg.addColorStop(0, '#e8ebee');
-    rg.addColorStop(0.5, '#8a8f97');
-    rg.addColorStop(1, '#25282d');
-    ctx.beginPath();
-    ctx.arc(rx, ry, r*0.028, 0, Math.PI*2);
-    ctx.fillStyle = rg;
-    ctx.fill();
+// Les deux compteurs ont la même taille et le même boîtier : le second reprend celui du premier.
+let shared: { key: string; layers: { body: HTMLCanvasElement; front: HTMLCanvasElement; shadow: HTMLCanvasElement } } | null = null;
+
+// Police des chiffres : l'impression est refaite quand elle arrive.
+let fontReady = 0;
+/** Suit la taille affichée des compteurs et charge leur police (appelé par main.ts). */
+export function initGauges(): void {
+  const row = rpmGauge.ctx.canvas.parentElement!;
+  const sizes = new ResizeObserver(entries => {
+    for (const e of entries) {
+      if (e.target === row) { row.style.setProperty('--gauge-row', `${e.contentRect.height}px`); continue; }
+      const gauge = e.target === rpmGauge.ctx.canvas ? rpmGauge : spdGauge;
+      gauge.cssSize = e.contentRect.width;
+    }
   });
+  sizes.observe(row);
+  sizes.observe(rpmGauge.ctx.canvas);
+  sizes.observe(spdGauge.ctx.canvas);
+  new FontFace('Vroom Cadran', `url(${cadranUrl})`, { weight: '600' }).load()
+    .then(face => { document.fonts.add(face); fontReady = 1; })
+    .catch(() => { /* la police de secours reste en place */ });
+}
 
-  // fond du cadran
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI*2);
-  const faceGrad = ctx.createRadialGradient(cx, cy-r*0.2, r*0.1, cx, cy, r);
-  faceGrad.addColorStop(0, '#16191d');
-  faceGrad.addColorStop(1, '#08090a');
-  ctx.fillStyle = faceGrad;
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = '#262b32';
-  ctx.stroke();
+function prepare(gauge: Gauge, opts: GaugeOptions, size: number): NonNullable<Gauge['layers']> {
+  const key = [size, opts.scene.sky, opts.scene.ground].join('|');
+  if (!gauge.layers || gauge.bakedKey !== key) {
+    if (shared?.key !== key) {
+      shared = { key, layers: { body: bakeBody(size, opts.scene), front: bakeFront(size, opts.scene), shadow: bakeNeedleShadow(size) } };
+    }
+    gauge.layers = { ...shared.layers };
+    gauge.bakedKey = key;
+    gauge.printKey = '';
+    const cv = gauge.ctx.canvas;
+    if (cv.width !== size) cv.width = cv.height = size;
+  }
+  const printKey = [opts.max, opts.redlineStart, fontReady].join('|');
+  if (gauge.printKey !== printKey) {
+    gauge.layers.print = bakePrint(size, opts, false);
+    gauge.layers.glow = bakePrint(size, opts, true);
+    gauge.printKey = printKey;
+    gauge.drawnKey = '';
+  }
+  return gauge.layers;
+}
 
-  // arc redline
-  if(redlineStart != null){
-    const a1 = startAngle + (redlineStart/max) * span;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r*0.92, a1, endAngle);
-    ctx.strokeStyle = 'rgba(255,59,59,0.85)';
-    ctx.lineWidth = 6;
-    ctx.stroke();
+export function drawGauge(gauge: Gauge, opts: GaugeOptions): void {
+  const { value, max, isSpeed, running, dt, flash = 0 } = opts;
+
+  if (running && !gauge.wasRunning && opts.sweep) gauge.sweepTime = 0;
+  gauge.wasRunning = running;
+  const swept = running ? sweepTarget(gauge.sweepTime) : null;
+  gauge.sweepTime += dt;
+  stepNeedle(gauge.needle, Math.max(value / max, swept ?? 0), dt,
+    isSpeed && swept == null ? SPEED_NEEDLE : TACH_NEEDLE);      // au balayage, les deux aiguilles vont du même pas
+  gauge.lit += ((running ? 1 : 0) - gauge.lit) * Math.min(1, dt * 6);
+
+  if (gauge.cssSize < 1) return;          // compteurs masqués par le bouton œil
+  const size = Math.min(MAX_SIZE, Math.round(gauge.cssSize * Math.min(3, window.devicePixelRatio || 1)));
+  const { body, front, shadow, print, glow } = prepare(gauge, opts, size);
+
+  // rien n'a bougé d'un quart de pixel : l'image précédente est encore bonne
+  const R = size * OUTER;
+  const drawnKey = [Math.round(gauge.needle.pos * SPAN * R * 4), Math.round(gauge.lit * 100), Math.round(flash * 60), gauge.bakedKey].join('|');
+  if (gauge.drawnKey === drawnKey) return;
+  gauge.drawnKey = drawnKey;
+
+  const ctx = gauge.ctx, c = size / 2;
+  const angle = START_ANGLE + gauge.needle.pos * SPAN;
+  ctx.clearRect(0, 0, size, size);
+  ctx.drawImage(body, 0, 0);
+  ctx.drawImage(print!, 0, 0);
+  if (gauge.lit > 0.01) {
+    ctx.globalAlpha = gauge.lit;
+    ctx.drawImage(glow!, 0, 0);
+    ctx.globalAlpha = 1;
   }
 
-  // graduations
-  ctx.font = `600 ${r*0.11}px 'Segoe UI', sans-serif`;
-  ctx.fillStyle = '#9aa0a8';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const steps = max / majorStep;
-  for(let i=0;i<=steps;i++){
-    const val = i*majorStep;
-    const a = startAngle + (val/max) * span;
-    const inner = r*0.76, outer = r*0.89;
-    const x1 = cx + Math.cos(a)*inner, y1 = cy + Math.sin(a)*inner;
-    const x2 = cx + Math.cos(a)*outer, y2 = cy + Math.sin(a)*outer;
-    ctx.beginPath();
-    ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
-    ctx.strokeStyle = (redlineStart!=null && val>=redlineStart) ? '#ff3b3b' : '#c8ccd2';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-    const lx = cx + Math.cos(a)*(r*0.61), ly = cy + Math.sin(a)*(r*0.61);
-    ctx.fillText(String(val), lx, ly);
-  }
-
-  // aiguille
-  const v = Math.max(0, Math.min(max, value));
-  const needleAngle = startAngle + (v/max) * span;
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(needleAngle);
-  const grad = ctx.createLinearGradient(0,0,r*0.85,0);
-  grad.addColorStop(0, isSpeed ? '#5eead4' : '#ff8c3c');
-  grad.addColorStop(1, isSpeed ? '#a7fff0' : '#ffd7ab');
-  ctx.beginPath();
-  ctx.moveTo(-r*0.16, -3.2);
-  ctx.lineTo(r*0.85, 0);
-  ctx.lineTo(-r*0.16, 3.2);
-  ctx.closePath();
-  ctx.fillStyle = grad;
-  ctx.shadowColor = isSpeed ? '#5eead4' : '#ff8c3c';
-  ctx.shadowBlur = 10;
-  ctx.fill();
-  ctx.restore();
-
-  // moyeu (chromé, plus travaillé)
-  const hubGrad = ctx.createRadialGradient(cx-r*0.02, cy-r*0.02, r*0.01, cx, cy, r*0.09);
-  hubGrad.addColorStop(0, '#e4e8ec');
-  hubGrad.addColorStop(0.4, '#5a606a');
-  hubGrad.addColorStop(1, '#101215');
-  ctx.beginPath();
-  ctx.arc(cx, cy, r*0.09, 0, Math.PI*2);
-  ctx.fillStyle = hubGrad;
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = '#0a0b0d';
-  ctx.stroke();
-
-  // label unité
-  ctx.font = `600 ${r*0.13}px 'Segoe UI', sans-serif`;
-  ctx.fillStyle = '#6b7078';
-  ctx.fillText(unitLabel, cx, cy + r*0.42);
-
-  // reflet de verre (arc diffus en haut à gauche)
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI*2);
-  ctx.clip();
-  const glass = ctx.createRadialGradient(cx-r*0.4, cy-r*0.55, r*0.05, cx-r*0.3, cy-r*0.4, r*1.1);
-  glass.addColorStop(0, 'rgba(255,255,255,0.10)');
-  glass.addColorStop(0.5, 'rgba(255,255,255,0.02)');
-  glass.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = glass;
-  ctx.fillRect(cx-r, cy-r, r*2, r*2);
-  ctx.restore();
-
-  // flash de pétarade (backfire) : burst chaud synchronisé sur spawnPop
-  if(flash > 0){
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI*2);
-    ctx.clip();
-    const burst = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-    burst.addColorStop(0, `rgba(255,170,90,${0.55*flash})`);
-    burst.addColorStop(0.55, `rgba(255,90,30,${0.30*flash})`);
+  // flash de pétarade (backfire) : la lueur de l'échappement éclaire le cadran, sous l'aiguille
+  if (flash > 0) {
+    const burst = ctx.createRadialGradient(c, c, 0, c, c, R * 0.87);
+    burst.addColorStop(0, `rgba(255,170,90,${0.42 * flash})`);
+    burst.addColorStop(0.55, `rgba(255,90,30,${0.22 * flash})`);
     burst.addColorStop(1, 'rgba(255,59,59,0)');
     ctx.fillStyle = burst;
-    ctx.fillRect(cx-r, cy-r, r*2, r*2);
-    ctx.restore();
+    ctx.beginPath(); ctx.arc(c, c, R * 0.87, 0, Math.PI * 2); ctx.fill();
   }
+
+  ctx.save();
+  ctx.translate(c + SHADOW[0] * R, c + SHADOW[1] * R);     // l'ombre garde sa direction quand l'aiguille tourne
+  ctx.rotate(angle);
+  ctx.drawImage(shadow, -c, -c);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(c, c);
+  ctx.rotate(angle);
+  drawNeedle(ctx, R, angle, gauge.lit);
+  ctx.restore();
+
+  ctx.drawImage(front, 0, 0);
 }
