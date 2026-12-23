@@ -7,37 +7,13 @@
 // Braun et Willett) : l'eau creuse les vallées, ce sont les crêtes qui restent. Ce calcul est
 // trop long pour être fait au chargement de la page, d'où une image produite une fois.
 // Repère : x vers la droite, y vers l'avant (cap 0), la voiture au centre. Tout est en mètres.
-import { writeFileSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
+import { fbm, hash, noise, renderPanorama, sampler, smooth } from './commun.mjs';
 
 const OUT = process.argv[2] || 'massif.png';
 const SIZE = 22000;                 // côté de la carte
-const PANO_W = 8192, PANO_H = 512;  // 360° de large, même échelle angulaire en hauteur
-const SS = 2;                       // suréchantillonnage de chaque axe
-// Doit rester égal à MOUNTAIN_SUN dans src/render/gl/mountain.ts : le massif et le bord de
+// Doit rester égal à `sun` dans src/render/gl/scenes/mountain.ts : le massif et le bord de
 // route partagent le même soleil.
 const SUN_AZ = -78 * Math.PI / 180, SUN_EL = 25 * Math.PI / 180;
-
-// --- bruit ------------------------------------------------------------------------------
-function hash(ix, iy, seed){
-  let h = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(seed, 1274126177);
-  h = Math.imul(h ^ (h >>> 13), 1103515245);
-  h = Math.imul(h ^ (h >>> 16), 2246822519);
-  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
-}
-function noise(x, y, seed){
-  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
-  const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
-  const a = hash(ix, iy, seed), b = hash(ix + 1, iy, seed), c = hash(ix, iy + 1, seed), d = hash(ix + 1, iy + 1, seed);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
-function fbm(x, y, oct, seed){
-  let v = 0, a = 0.5, t = 0;
-  for(let o = 0; o < oct; o++){ v += a * noise(x, y, seed + o); t += a; a *= 0.5; x = x * 2.03 + 11.3; y = y * 2.03 + 7.7; }
-  return v / t;
-}
-const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
-const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 // Vitesse de soulèvement : une plaine autour de la voiture, des massifs séparés au-delà.
 function upliftAt(x, y){
@@ -119,12 +95,7 @@ for(let k = 0; k < H.length; k++) H[k] *= TOP / peak;
 { const c = H.slice(); for(let j = 1; j < n - 1; j++) for(let i = 1; i < n - 1; i++){ const k = j * n + i;
   H[k] = c[k] * 0.4 + (c[k - 1] + c[k + 1] + c[k - n] + c[k + n]) * 0.11 + (c[k - n - 1] + c[k - n + 1] + c[k + n - 1] + c[k + n + 1]) * 0.04; } }
 const cell = SIZE / n;
-const sampler = map => (x, y) => {
-  const u = Math.max(0, Math.min(n - 1.001, (x + SIZE / 2) / cell - 0.5)), v = Math.max(0, Math.min(n - 1.001, (y + SIZE / 2) / cell - 0.5));
-  const a = u | 0, b = v | 0, fx = u - a, fy = v - b, k = b * n + a;
-  return (map[k] * (1 - fx) + map[k + 1] * fx) * (1 - fy) + (map[k + n] * (1 - fx) + map[k + n + 1] * fx) * fy;
-};
-const heightAt = sampler(H);
+const heightAt = sampler(H, n, SIZE);
 
 // --- lumière : ombres portées et occlusion, calculées sur la carte ----------------------
 const SUN = [Math.sin(SUN_AZ) * Math.cos(SUN_EL), Math.cos(SUN_AZ) * Math.cos(SUN_EL), Math.sin(SUN_EL)];
@@ -150,7 +121,7 @@ const shadowMap = new Float32Array(n * n), aoMap = new Float32Array(n * n);
   }
 }
 log('ombres');
-const shadowAt = sampler(shadowMap), aoAt = sampler(aoMap);
+const shadowAt = sampler(shadowMap, n, SIZE), aoAt = sampler(aoMap, n, SIZE);
 
 // --- forêt ------------------------------------------------------------------------------
 const forestAt = (x, y, h) => smooth(0.40, 0.50, fbm(x / 420, y / 420, 4, 211) + 0.06 - h / 5000) * smooth(520, 330, h + (fbm(x / 260, y / 260, 3, 17) - 0.5) * 300);
@@ -171,8 +142,6 @@ function treeAt(x, y, density){
 
 // --- matière ----------------------------------------------------------------------------
 const SUN_RGB = [3.3, 2.95, 2.45], SKY_RGB = [0.42, 0.62, 0.98], HAZE = [0.60, 0.74, 0.90];
-const tone = c => { const x = c * 0.72; return clamp01((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)); };
-const srgb = c => c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
 function shadePoint(x, y, h, r, out){
   // relief plus fin que la carte : il n'agit que sur la normale, et s'efface avec la distance
   const e = Math.max(cell, r * 0.0011);
@@ -217,49 +186,8 @@ function shadePoint(x, y, h, r, out){
   }
 }
 
-// --- rendu, colonne par colonne, du plus proche au plus lointain -------------------------
-const W2 = PANO_W * SS, H2 = PANO_H * SS, radPerPx = Math.PI * 2 / W2;
-const acc = new Float32Array(PANO_W * PANO_H * 4);
-const EYE = 6, R0 = 900, col = [0, 0, 0];
-for(let cx = 0; cx < W2; cx++){
-  const az = (cx + 0.5) * radPerPx - Math.PI, sx = Math.sin(az), sy = Math.cos(az);
-  let filled = 0;                                            // lignes déjà peintes depuis le bas
-  let pr = R0, ph = heightAt(sx * R0, sy * R0), pa = -1;
-  for(let r = R0; r < 10900 && filled < H2; r += Math.max(1.6, r * 0.0011)){
-    const x = sx * r, y = sy * r;
-    let h = heightAt(x, y);
-    const top = r < 5200 && h < 700 ? treeAt(x, y, forestAt(x, y, h)) : 0;
-    const a = Math.atan2(h + top - EYE, r), row = a / radPerPx;
-    if(row > filled){
-      const pRow = pa / radPerPx, last = Math.min(H2, Math.ceil(row - 0.5));
-      for(let q = filled; q < last; q++){
-        const t = row - pRow > 1e-6 ? clamp01((q + 0.5 - pRow) / (row - pRow)) : 1;
-        const rr = pr + (r - pr) * t, hh = ph + (h - ph) * t;
-        shadePoint(sx * rr, sy * rr, hh, rr, col);
-        const k = ((PANO_H - 1 - Math.floor(q / SS)) * PANO_W + Math.floor(cx / SS)) * 4;
-        acc[k] += tone(col[0]); acc[k + 1] += tone(col[1]); acc[k + 2] += tone(col[2]); acc[k + 3] += 1;
-      }
-      filled = Math.max(filled, last);
-    }
-    pr = r; ph = h; pa = a;
-  }
-}
-log('rendu');
-
-// --- PNG --------------------------------------------------------------------------------
-const raw = Buffer.alloc((PANO_W * 4 + 1) * PANO_H);
-for(let y = 0; y < PANO_H; y++) for(let x = 0; x < PANO_W; x++){
-  const k = (y * PANO_W + x) * 4, o = y * (PANO_W * 4 + 1) + 1 + x * 4, a = acc[k + 3];
-  for(let c = 0; c < 3; c++) raw[o + c] = a ? Math.round(srgb(acc[k + c] / a) * 255) : 200;
-  raw[o + 3] = Math.round(a / (SS * SS) * 255);
-}
-const crcT = Array.from({ length: 256 }, (_, i) => { let c = i; for(let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-const chunk = (type, data) => {
-  const b = Buffer.concat([Buffer.from(type), data]); let c = 0xffffffff;
-  for(const v of b) c = crcT[(c ^ v) & 255] ^ (c >>> 8);
-  const l = Buffer.alloc(4), e = Buffer.alloc(4); l.writeUInt32BE(data.length); e.writeUInt32BE((c ^ 0xffffffff) >>> 0);
-  return Buffer.concat([l, b, e]);
-};
-const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(PANO_W, 0); ihdr.writeUInt32BE(PANO_H, 4); ihdr[8] = 8; ihdr[9] = 6;
-writeFileSync(OUT, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level: 6 })), chunk('IEND', Buffer.alloc(0))]));
+renderPanorama(OUT, {
+  heightAt, shade: shadePoint, eye: 6, near: 900, far: 10900,
+  treeTop: (x, y, h, r) => r < 5200 && h < 700 ? treeAt(x, y, forestAt(x, y, h)) : 0,
+});
 log(OUT);

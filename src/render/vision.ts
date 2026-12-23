@@ -11,7 +11,7 @@ import { drawAsteroids, meteors, planetCache, spaceBodies, spawnBody, updateSpac
 import { traffic } from './traffic';
 import { easedStops, mix, rgba, verticalStrip } from './paint';
 import { drawVehicle } from './vehicles';
-import { drawWorld3d, hideWorld3d } from './vision3d';
+import { drawWorld3d, leaveWorld3d } from './vision3d';
 
 // Véhicules devant nous, du plus loin au plus proche. `proj` est la caméra de la route : demi-
 // chaussée, axe et ligne d'écran en fonction de tt.
@@ -84,7 +84,7 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
   // Paysage en vraie 3D : la toile WebGL porte tout le décor, ce canevas-ci ne garde que les
   // véhicules, posés sur la même route puisque la caméra est la même.
   if(sc.world3d){
-    const drawn = drawWorld3d({
+    const drawn = drawWorld3d(sceneState.currentSceneKey, {
       width: W, height: H, focal: roadSlope * camNear / 4, eye: 4 * (H - vpY) / roadSlope, nearDist: camNear,
       bend: bendAt(0), heading: headingState.worldHeading * Math.PI / 180, travelled, time: performance.now() / 1000,
     }, visionCanvas);
@@ -92,7 +92,7 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
       if(running) drawTraffic(sc, { half: roadHalfAt, center: roadCenterAt, row: rowY });
       return;
     }
-  } else hideWorld3d();
+  } else leaveWorld3d();
 
   // Projecteur commun aux volumes : latéral et hauteur en mètres, distance en mètres.
   // Chaque sommet passe par ici avec SA distance, d'où la vraie perspective — et la

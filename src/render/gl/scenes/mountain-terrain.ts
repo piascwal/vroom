@@ -2,7 +2,8 @@
 //
 // Repère du monde : `lat` en mètres depuis l'axe de la route (positif à droite), `s` en mètres
 // le long de la route. La route est plate et droite ; c'est ce qui l'entoure qui a du relief.
-import { fbm2, hash2, noise2, smoothstep } from './noise';
+import { fbm2, hash2, noise2, smoothstep } from '../noise';
+import { CHUNK, type PlantSpot, type SolidSpot } from '../road-scene';
 
 /** Demi-largeur dégagée : chaussée et accotement, sans aucun relief. */
 export const ROAD_CLEAR = 4.45;
@@ -32,14 +33,11 @@ export function forestDensity(lat: number, s: number): number {
   return smoothstep(0.41, 0.56, n + 0.10 * smoothstep(20, 90, a)) * smoothstep(8.5, 14, a);
 }
 
-export interface TreeSpot { lat: number; y: number; s: number; h: number; variant: number; mirror: number; tone: number }
-
-export const CHUNK = 64;             // mètres de route par tranche de forêt
 const GRID = 5.6, REACH = 330;
 
 /** Les sapins de la tranche `index`. `s` est relatif au début de la tranche. */
-export function treesOf(index: number, variants: number): TreeSpot[] {
-  const out: TreeSpot[] = [];
+export function treesOf(index: number, variants: number): PlantSpot[] {
+  const out: PlantSpot[] = [];
   const rows = Math.round(CHUNK / GRID), step = CHUNK / rows, cols = Math.floor(REACH / GRID);
   for (let r = 0; r < rows; r++) for (let c = -cols; c <= cols; c++) {
     const id = index * rows + r;
@@ -57,14 +55,21 @@ export function treesOf(index: number, variants: number): TreeSpot[] {
   return out;
 }
 
-export interface RockSpot { lat: number; y: number; s: number; size: number; yaw: number }
-
-export function rocksOf(index: number): RockSpot[] {
-  const out: RockSpot[] = [];
+export function rocksOf(index: number): SolidSpot[] {
+  const out: SolidSpot[] = [];
   for (let k = 0; k < 7; k++) {
     const side = hash2(index, k, 81) < 0.5 ? -1 : 1, q = hash2(index, k, 82);
     const lat = side * (8 + q * q * 60), s = hash2(index, k, 83) * CHUNK, size = 0.5 + 1.5 * hash2(index, k, 84) ** 2;
     out.push({ lat, s, size, y: groundHeight(lat, index * CHUNK + s) - size * 0.25, yaw: hash2(index, k, 85) * 6.283 });
+  }
+  return out;
+}
+
+/** Jalons à neige, tous les 40 m des deux côtés. */
+export function polesOf(index: number): SolidSpot[] {
+  const out: SolidSpot[] = [];
+  for (let i = Math.ceil(index * CHUNK / 40); i * 40 < (index + 1) * CHUNK; i++) {
+    for (const side of [-1, 1]) out.push({ lat: side * 4.95, y: 0, s: i * 40 - index * CHUNK, size: 1, yaw: 0 });
   }
   return out;
 }

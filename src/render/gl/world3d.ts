@@ -1,8 +1,9 @@
 // Toile WebGL des paysages en 3D, glissée sous le canevas 2D.
 //
-// Chargé à la demande par vision3d.ts, au premier choix d'une scène en 3D. Toute difficulté
+// Chargé à la demande par vision3d.ts, au premier choix d'une scène en 3D ; chaque scène a son
+// propre contexte, rendu entièrement quand on la quitte. Toute difficulté
 // (WebGL2 absent, rendu logiciel, shader refusé, contexte perdu) rend la main au paysage 2D.
-import { MountainScene, type View } from './mountain';
+import { RoadScene, type SceneSpec, type View } from './road-scene';
 
 export type { View };
 
@@ -14,7 +15,8 @@ const SOFTWARE = /swiftshader|llvmpipe|software|basic render/i;
 
 export class World3d {
   readonly canvas = document.createElement('canvas');
-  private readonly scene: MountainScene;
+  private readonly gl: WebGL2RenderingContext;
+  private readonly scene: RoadScene;
   private quality = 1;                 // part de la résolution pleine, baissée si l'appareil peine
   private smoothed = 1 / 60;
   private lastFrame = 0;
@@ -23,7 +25,7 @@ export class World3d {
   unusable = false;
 
   /** @param force accepter aussi un rendu logiciel (?rendu=3d) */
-  constructor(below: HTMLElement, private readonly force: boolean) {
+  constructor(spec: SceneSpec, below: HTMLElement, private readonly force: boolean) {
     const gl = this.canvas.getContext('webgl2', {
       alpha: false, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !force,
     });
@@ -31,11 +33,18 @@ export class World3d {
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
     if (!force && SOFTWARE.test(renderer)) throw new Error('Rendu logiciel : ' + renderer);
-    this.scene = new MountainScene(gl);
+    this.gl = gl;
+    this.scene = new RoadScene(gl, spec);
     this.canvas.id = 'worldCanvas';
     this.canvas.setAttribute('aria-hidden', 'true');
     this.canvas.addEventListener('webglcontextlost', () => { this.unusable = true; });
     below.before(this.canvas);
+  }
+
+  /** Retire la toile et libère la mémoire graphique. */
+  dispose(): void {
+    this.canvas.remove();
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
   render(view: View): void {

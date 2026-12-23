@@ -1,4 +1,4 @@
-// Le sapin : un tronc et ses étages de branches, en vraie géométrie.
+// Géométrie des plantes et des objets posés au bord de la route.
 //
 // De près on dessine cette géométrie ; de loin, une image d'elle (« imposteur ») rendue une
 // fois au chargement, avec ses normales, donc éclairée par le même soleil.
@@ -6,8 +6,8 @@ import { hash2 } from './noise';
 import { seededRandom } from '../../audio/engine-wave';
 
 /** Sommet : position (3), normale (3), texture (2), ombrage propre (1). Hauteur totale : 1. */
-export const FIR_FLOATS = 9;
-/** Demi-largeur couverte par l'imposteur, en fraction de la hauteur. */
+export const PLANT_FLOATS = 9;
+/** Demi-largeur du sapin couverte par l'imposteur, en fraction de la hauteur. */
 export const FIR_HALF_WIDTH = 0.30;
 
 export function firGeometry(variant: number): Float32Array {

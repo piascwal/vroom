@@ -2,35 +2,46 @@
 // toile WebGL, et le canevas 2D, devenu transparent, ne porte plus que les véhicules.
 import { cameraState } from '../cockpit/state';
 import type { View, World3d } from './gl/world3d';
+import type { SceneSpec } from './gl/road-scene';
 
 // ?rendu=2d garde l'ancien paysage, ?rendu=3d accepte la 3D même sans carte graphique
 const wanted = new URLSearchParams(location.search).get('rendu');
 
-let world: World3d | null = null;
-let state: 'idle' | 'loading' | 'ready' | 'failed' = wanted === '2d' ? 'failed' : 'idle';
+const SCENES_3D: Record<string, () => Promise<{ createScene(): SceneSpec }>> = {
+  montagne: () => import('./gl/scenes/mountain'),
+  sunset: () => import('./gl/scenes/sunset'),
+};
 
-async function load(below: HTMLElement): Promise<void> {
-  state = 'loading';
+let world: World3d | null = null;
+let current: string | null = null;     // scène affichée ou en cours de chargement
+let failed = wanted === '2d';
+
+async function load(key: string, below: HTMLElement): Promise<void> {
   try {
-    const { World3d } = await import('./gl/world3d');
-    world = new World3d(below, wanted === '3d');
-    state = 'ready';
+    const [{ World3d }, { createScene }] = await Promise.all([import('./gl/world3d'), SCENES_3D[key]()]);
+    if (current === key) world = new World3d(createScene(), below, wanted === '3d');
   } catch (e) {
     console.warn('Paysage 3D indisponible, on garde le paysage 2D.', e);
-    state = 'failed';
+    failed = true;
   }
 }
 
-/** Dessine le paysage en 3D ; `false` si ce n'est pas (encore) possible. */
-export function drawWorld3d(view: Omit<View, 'horizon'>, below: HTMLElement): boolean {
-  if (state === 'idle') void load(below);
-  if (state !== 'ready' || !world) return false;
-  if (world.unusable) { hideWorld3d(); state = 'failed'; return false; }
-  world.canvas.hidden = false;
+/** Dessine la scène `key` en 3D ; `false` si ce n'est pas (encore) possible. */
+export function drawWorld3d(key: string, view: Omit<View, 'horizon'>, below: HTMLElement): boolean {
+  if (failed) return false;
+  if (current !== key) {
+    leaveWorld3d();
+    current = key;
+    void load(key, below);
+  }
+  if (!world) return false;
+  if (world.unusable) { leaveWorld3d(); failed = true; return false; }
   world.render({ ...view, horizon: view.height * cameraState.horizonFrac });
   return true;
 }
 
-export function hideWorld3d(): void {
-  if (world && !world.canvas.hidden) world.canvas.hidden = true;
+export function leaveWorld3d(): void {
+  world?.dispose();
+  world = null;
+  current = null;
 }
