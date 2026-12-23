@@ -133,6 +133,12 @@ out vec3 vPos; out vec3 vNormal; out vec2 vUv; out float vAo; out float vTone; o
 void main() {
   vec3 q = vec3(aPos.x * iKind.x, aPos.y, aPos.z);
   vNormal = vec3(aNormal.x * iKind.x, aNormal.yz);
+  if (uRange <= 0.0) {
+    // la plante garde la face que montrait son image au moment où elle a pris sa place (vers 42 m)
+    float s = clamp(iPlace.x / 42.0, -1.0, 1.0), c = sqrt(1.0 - s * s);
+    q = vec3(q.x * c + q.z * s, q.y, q.z * c - q.x * s);
+    vNormal = vec3(vNormal.x * c + vNormal.z * s, vNormal.y, vNormal.z * c - vNormal.x * s);
+  }
   vec3 foot = iPlace.xyz + vec3(0, 0, uChunkZ);
   float keep = uRange > 0.0 ? 1.0 - smoothstep(uRange * 0.55, uRange, length(foot)) : 1.0;
   if (keep <= 0.0) { gl_Position = vec4(0, 0, 2, 1); return; }
@@ -242,12 +248,15 @@ void main() { if (texture(uFarA, vUv).a < 0.4) discard; }`;
 export const SOLID_VS = VERTEX + /* glsl */ `
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNormal;
 layout(location=4) in vec4 iPlace; layout(location=5) in vec2 iTurn;
+uniform float uThin;                                  // fils : demi-épaisseur minimale, en pixels CSS
 out vec3 vPos; out vec3 vNormal; out vec3 vLocal;     // vLocal : position dans l'objet, avant rotation
 void main() {
   float c = cos(iTurn.x), s = sin(iTurn.x);
   vec3 q = vec3(aPos.x * c + aPos.z * s, aPos.y, aPos.z * c - aPos.x * s);
   vNormal = vec3(aNormal.x * c + aNormal.z * s, aNormal.y, aNormal.z * c - aNormal.x * s);
   vPos = iPlace.xyz + q * iPlace.w;
+  // la normale d'un fil est son travers : il garde ainsi une épaisseur visible, sans pointillés
+  if (uThin > 0.0) vPos += vNormal * max(0.013, uThin * vPos.z / uCam.x);
   vLocal = aPos;
   gl_Position = project(vPos);
 }`;
