@@ -48,6 +48,30 @@ function drawTraffic(sc, proj){
   });
 }
 
+// Foudre : tire l'éclair suivant (force, tracé, tonnerre) et fait retomber le flash
+function updateLightning(dt, W, vpY, running){
+  sceneState.lightningTimer -= dt;
+  if(sceneState.lightningTimer <= 0){
+    sceneState.lightningFlash = 0.55 + Math.random() * 0.35;
+    // tracé : une descente en zigzag jusqu'à l'horizon, et deux ou trois branches
+    const bx = W * (0.12 + Math.random() * 0.76), main = [[bx, 0]];
+    let px = bx, py = 0;
+    while(py < vpY * 0.98){ py += vpY * (0.04 + Math.random() * 0.06); px += (Math.random() - 0.5) * W * 0.05; main.push([px, Math.min(py, vpY)]); }
+    const paths = [main];
+    for(let k = 0; k < 2 + Math.floor(Math.random() * 2); k++){
+      const st = main[1 + Math.floor(Math.random() * (main.length - 3))], br = [st];
+      let qx = st[0], qy = st[1], dirx = Math.random() < 0.5 ? -1 : 1;
+      for(let j = 0; j < 4 + Math.floor(Math.random() * 4); j++){ qy += vpY * (0.03 + Math.random() * 0.04); qx += dirx * W * (0.01 + Math.random() * 0.03); br.push([qx, qy]); }
+      paths.push(br);
+    }
+    sceneState.lightningBolt = { x: bx, paths, life: 0.28 };
+    // le tonnerre suit l'éclair, plus ou moins vite selon la distance de la foudre
+    if(running) spawnThunder(0.25 + Math.random() * 2.2, sceneState.lightningFlash);
+    sceneState.lightningTimer = 4 + Math.random() * 9;
+  }
+  sceneState.lightningFlash = Math.max(0, sceneState.lightningFlash - dt * 4.5);
+}
+
 // Ramène le canevas à une grille de gros pixels aux couleurs franches (monde en blocs)
 function pixelateCanvas(sc, W, H){
   // le canevas est dimensionné en pixels CSS (resizeVisionCanvas), pas en pixels physiques :
@@ -117,9 +141,13 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
   // Paysage en vraie 3D : la toile WebGL porte tout le décor, ce canevas-ci ne garde que les
   // véhicules, posés sur la même route puisque la caméra est la même.
   if(sc.world3d){
+    const focal = roadSlope * camNear / 4;
+    if(sc.lightning) updateLightning(dt, W, vpY, running);
+    const bolt = sc.lightning && sceneState.lightningBolt;
     const drawn = drawWorld3d(sceneState.currentSceneKey, {
-      width: W, height: H, focal: roadSlope * camNear / 4, eye: 4 * (H - vpY) / roadSlope, nearDist: camNear,
+      width: W, height: H, focal, eye: 4 * (H - vpY) / roadSlope, nearDist: camNear,
       bend: bendAt(0), heading: headingState.worldHeading * Math.PI / 180, travelled, time: performance.now() / 1000,
+      flash: bolt ? [sceneState.lightningFlash, (bolt.x - W / 2) / focal, Math.floor(bolt.x * 7) % 997] : undefined,
     }, visionCanvas);
     if(drawn){
       if(running) drawTraffic(sc, { half: roadHalfAt, center: roadCenterAt, row: rowY });
@@ -1193,27 +1221,8 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
 
   // --- éclairs (orage) : un flash bref sur toute la scène --------------------------------
   if(sc.lightning){
-    sceneState.lightningTimer -= dt;
-    if(sceneState.lightningTimer <= 0){
-      sceneState.lightningFlash = 0.55 + Math.random() * 0.35;
-      // tracé : une descente en zigzag jusqu'à l'horizon, et deux ou trois branches
-      const bx = W * (0.12 + Math.random() * 0.76), main = [[bx, 0]];
-      let px = bx, py = 0;
-      while(py < vpY * 0.98){ py += vpY * (0.04 + Math.random() * 0.06); px += (Math.random() - 0.5) * W * 0.05; main.push([px, Math.min(py, vpY)]); }
-      const paths = [main];
-      for(let k = 0; k < 2 + Math.floor(Math.random() * 2); k++){
-        const st = main[1 + Math.floor(Math.random() * (main.length - 3))], br = [st];
-        let qx = st[0], qy = st[1], dirx = Math.random() < 0.5 ? -1 : 1;
-        for(let j = 0; j < 4 + Math.floor(Math.random() * 4); j++){ qy += vpY * (0.03 + Math.random() * 0.04); qx += dirx * W * (0.01 + Math.random() * 0.03); br.push([qx, qy]); }
-        paths.push(br);
-      }
-      sceneState.lightningBolt = { x: bx, paths, life: 0.28 };
-      // le tonnerre suit l'éclair, plus ou moins vite selon la distance de la foudre
-      if(running) spawnThunder(0.25 + Math.random() * 2.2, sceneState.lightningFlash);
-      sceneState.lightningTimer = 4 + Math.random() * 9;
-    }
+    updateLightning(dt, W, vpY, running);
     if(sceneState.lightningFlash > 0){
-      sceneState.lightningFlash = Math.max(0, sceneState.lightningFlash - dt * 4.5);
       visctx.fillStyle = `rgba(210,225,245,${sceneState.lightningFlash * 0.5})`;
       visctx.fillRect(0, 0, W, H);
     }

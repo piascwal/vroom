@@ -32,6 +32,7 @@ uniform vec3 uSun;      // direction du soleil dans le repère de la voiture
 uniform float uS;       // mètres parcourus, modulo 3072 (multiple de tous les motifs répétés)
 uniform mat4 uShadowMat;
 uniform float uTime;    // secondes
+uniform vec3 uFlash;    // éclair : force 0..1, écart latéral (tangente de l'angle), numéro
 `;
 
 const VERTEX = COMMON + /* glsl */ `
@@ -42,6 +43,11 @@ vec4 project(vec3 p) {
   return vec4(2.0 * (uCam.x * p.x + bend * p.z) / uView.x,
               p.z * (1.0 - 2.0 * uCam.z / uView.y) + 2.0 * uCam.x * (p.y - uCam.y) / uView.y,
               (p.z * (FAR + NEAR) - 2.0 * FAR * NEAR) / (FAR - NEAR), p.z);
+}
+uniform float uWind;    // écart de la cime des plantes, en fraction de leur hauteur
+float gust(vec3 foot) {
+  float s = (foot.z + uS) * 6.2831853 / 3072.0;
+  return uWind * (0.7 + sin(uTime * 1.9 + foot.x * 0.13 + s * 20.0) + 0.5 * sin(uTime * 4.3 + foot.x * 0.7 + s * 61.0));
 }
 `;
 
@@ -91,7 +97,7 @@ void main() {
   if (uPanoState.y <= 0.0) { color = vec4(c, 1); return; }
   vec4 m = texture(uPano, vec2(az / 6.2831853 + 0.5, 1.0 - max(el, 0.0005) / uPanoState.y));
   float inside = step(el, uPanoState.y * 0.995);
-  c = mix(c, m.rgb / max(m.a, 0.001), m.a * inside * uPanoState.x);
+  c = mix(c, min(m.rgb / max(m.a, 0.001) * (1.0 + 0.9 * uFlash.x), 1.0), m.a * inside * uPanoState.x);
   color = vec4(c, 1);
 }`;
 
@@ -149,6 +155,8 @@ void main() {
   vec3 foot = iPlace.xyz + vec3(0, 0, uChunkZ);
   float keep = uRange > 0.0 ? 1.0 - smoothstep(uRange * 0.55, uRange, length(foot)) : 1.0;
   if (keep <= 0.0) { gl_Position = vec4(0, 0, 2, 1); return; }
+  // les herbes plient bien plus que les arbres
+  q.x += gust(foot) * q.y * q.y * (uRange > 0.0 ? 7.0 : 1.0);
   vPos = foot + q * iPlace.w * vec3(1, keep, 1);
   vShade = vPos + uSun * iPlace.w * 0.20;
   vUv = aUv; vAo = aAo; vTone = iKind.y; vFade = iKind.z;
@@ -210,6 +218,7 @@ void main() {
   vRight = vec3(to.y, 0, -to.x);
   float H = iPlace.w;
   vec3 p = foot + vRight * (k.x * 2.0 - 1.0) * uHalves[int(iKind.x)] * H + vec3(0, k.y * 1.02 * H, 0);
+  p.x += gust(foot) * k.y * k.y * H;
   vUv = vec2((iKind.x + (iKind.y > 0.0 ? k.x : 1.0 - k.x)) / float(VARIANTS), k.y);
   float sh = lit(foot + vec3(0, (0.15 + 0.75 * k.y) * H, 0) + uSun * H * 0.24);
   vTone = vec4(iKind.z, fade, sh, iKind.y);
@@ -303,6 +312,31 @@ void main() {
 export const FLAKE_FS = /* glsl */ `
 uniform vec3 uTint; in float vA; out vec4 color;
 void main() { float r = length(gl_PointCoord - 0.5) * 2.0; color = vec4(uTint, (1.0 - smoothstep(0.25, 1.0, r)) * vA); }`;
+
+// Pluie : des traits de la longueur parcourue pendant une pose, donc couchés vers nous quand on roule vite
+export const RAIN_VS = VERTEX + /* glsl */ `
+layout(location=0) in vec4 aSeed;
+uniform float uPixel, uSpeed;         // uSpeed : m/s
+uniform vec3 uTint;
+out vec3 vTint; out float vA;
+void main() {
+  const vec3 BOX = vec3(22, 10, 32); const float POSE = 0.022;
+  vec3 fall = vec3(1.6 + aSeed.w, -8.5 - 2.5 * aSeed.w, -uSpeed);
+  vec3 p = mod(vec3(aSeed.x * BOX.x + uTime * fall.x, aSeed.y * BOX.y + uTime * fall.y, aSeed.z * BOX.z - uS), BOX) + vec3(-BOX.x * 0.5, 0.0, 0.7);
+  vec3 q = p - fall * POSE;
+  vec4 a = project(p), b = project(q);
+  vec2 k = vec2(gl_VertexID & 1, gl_VertexID >> 1), way = (b.xy / b.w - a.xy / a.w) * uView.xy;
+  vec4 c = k.y > 0.5 ? b : a;
+  float width = 0.0050 * uCam.x / c.w, seen = max(width, uPixel * 1.3);          // px CSS
+  c.xy += normalize(vec2(-way.y, way.x) + 1e-5) * (k.x - 0.5) * 2.0 * seen / uView.xy * c.w;
+  gl_Position = p.z < 0.75 ? vec4(0, 0, 2, 1) : c;
+  float beam = exp(-pow(p.x / p.z, 2.0) * 7.0) * exp(-pow((p.y - 0.65) / p.z, 2.0) * 16.0) / (1.0 + p.z * p.z / 160.0);
+  vTint = uTint * (0.55 + 1.5 * beam) + vec3(0.75, 0.85, 1.0) * uFlash.x;
+  vA = sqrt(min(1.0, width / seen)) * smoothstep(32.0, 18.0, p.z) * smoothstep(0.75, 2.2, p.z) * mix(0.45, 1.0, k.x) * 0.72;
+}`;
+export const RAIN_FS = /* glsl */ `
+in vec3 vTint; in float vA; out vec4 color;
+void main() { color = vec4(min(vTint, 1.0), vA); }`;
 
 // Points lumineux : catadioptres pris dans les phares, lampes. Un cœur net et un halo.
 export const GLOW_VS = VERTEX + /* glsl */ `

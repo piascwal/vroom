@@ -230,6 +230,7 @@ export const SCENES = {
     foliage: ['#57a83c', '#489231'], propDark: '#6b4a28', propStone: '#8f8f8f', trunk: '#6b4a28',
   },
   orage: {
+    world3d: true,      // rendue en WebGL (gl/scenes/storm.ts) ; hormis `lightning`, tout ce qui suit est le repli en 2D
     name: 'Orage', horizon: 0.38,
     sky: ['#14171d', '#232830', '#353c46', '#4f5862', '#6a737c'], ground: '#1f2823',
     road: ['#3a4048', '#15181c'], edge: 'rgba(214,220,228,0.72)', dash: 'rgba(222,228,236,0.75)',
