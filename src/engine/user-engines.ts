@@ -4,7 +4,8 @@ import { drive } from '../cockpit/drive-state';
 import { ENGINES } from './profiles';
 import { DEFAULT_GEAR_RATIOS, SHIFT_DOWN_BRAKE_DEFAULT, SHIFT_DOWN_COAST_DEFAULT, SHIFT_UP_FRAC_DEFAULT } from './gearbox';
 import { setEngineProfile } from '../audio/synth';
-import { closeMenus, engineBtnLabel, engineDropdown } from '../ui/menus';
+import { engineBtnLabel, engineDropdown } from '../ui/menus';
+import { actionTile, closePicker, engineTile, markSelected } from '../ui/picker';
 import { hideWorkshop, openWorkshop, populateBaseSelect } from '../ui/workshop';
 
 // --- moteurs créés par l'utilisateur ---------------------------------------------------
@@ -84,48 +85,28 @@ export function userEngineKey(name){
 export function selectEngine(key){
   drive.currentEngineKey = key;
   setEngineProfile(key);
-  engineDropdown.querySelectorAll('.engine-option').forEach(el => {
-    el.classList.toggle('selected', el.dataset.key === key);
-  });
+  markSelected('engine', key);
   engineBtnLabel.textContent = ENGINES[key].name;
-  closeMenus();
+  closePicker();
   if(key !== 'custom'){ try{ localStorage.setItem(LAST_ENGINE_STORE, key); }catch(e){} }
 }
 
-// La liste se reconstruit à chaque création/suppression : les moteurs de l'utilisateur y
-// portent leurs propres commandes (modifier, supprimer), là où on les choisit.
+// La liste se reconstruit à chaque création/suppression. Les moteurs de l'utilisateur y portent
+// un bouton « modifier » ; la suppression se fait dans l'atelier, hors de portée d'un appui
+// malheureux sur la route.
 export function renderEngineList(){
   engineDropdown.innerHTML = '';
   Object.keys(ENGINES).forEach(key => {
     // `custom` est le brouillon de l'atelier, pas un moteur de la liste : on ne l'affiche
     // que tant qu'il est effectivement joué, pour pouvoir y revenir
     if(key === 'custom' && drive.currentEngineKey !== 'custom') return;
-    const row = document.createElement('div');
-    row.className = 'engine-option' + (key === drive.currentEngineKey ? ' selected' : '');
-    row.dataset.key = key;
-    const label = document.createElement('span');
-    label.className = 'name';
-    label.textContent = ENGINES[key].name;
-    row.appendChild(label);
-    row.addEventListener('click', () => selectEngine(key));
-    if(isUserEngine(key)){
-      const edit = document.createElement('button');
-      edit.type = 'button';
-      edit.className = 'row-act';
-      edit.textContent = '✎';
-      edit.title = 'Modifier ce moteur';
-      edit.addEventListener('click', e => { e.stopPropagation(); openWorkshop(key, key); });
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'row-act';
-      del.textContent = '✕';
-      del.title = 'Supprimer ce moteur';
-      del.addEventListener('click', e => { e.stopPropagation(); deleteUserEngine(key); });
-      row.appendChild(edit);
-      row.appendChild(del);
-    }
-    engineDropdown.appendChild(row);
+    engineDropdown.appendChild(engineTile(key, ENGINES[key], () => selectEngine(key),
+      isUserEngine(key) ? () => openWorkshop(key, key) : undefined));
   });
+  engineDropdown.appendChild(actionTile('+ Nouveau moteur', () => {
+    openWorkshop(drive.currentEngineKey !== 'custom' ? drive.currentEngineKey : 'v8', null);
+  }).tile);
+  markSelected('engine', drive.currentEngineKey);
 }
 
 export function deleteUserEngine(key){
@@ -134,8 +115,11 @@ export function deleteUserEngine(key){
   delete userEngines[key];
   delete ENGINES[key];
   persistUserEngines();
-  if(userEngineState.editingEngineKey === key){ userEngineState.editingEngineKey = null; hideWorkshop(); }
-  if(drive.currentEngineKey === key) selectEngine('mecanique');
+  // depuis l'atelier, c'est le brouillon qu'on écoute : sans ce retour, il resterait dans la
+  // liste sous le nom du moteur qu'on vient de supprimer
+  const editing = userEngineState.editingEngineKey === key;
+  if(editing){ userEngineState.editingEngineKey = null; hideWorkshop(); }
+  if(editing || drive.currentEngineKey === key) selectEngine('mecanique');
   renderEngineList();
   populateBaseSelect();
 }

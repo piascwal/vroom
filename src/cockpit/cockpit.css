@@ -11,7 +11,9 @@
   --metal-hi: #e4e8ec;
   --metal-mid: #6b7178;
   --metal-lo: #23262b;
+  --picker-h: 58px;      /* boutons Moteur et Paysage, en bas à gauche */
 }
+@media (max-height: 480px){ :root{ --picker-h: 50px; } }
 *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
 /* La règle [hidden]{display:none} du navigateur ne s'applique qu'aux éléments HTML : un
    <svg hidden> reste visible. C'est ce qui affichait les deux icônes d'œil (afficher et
@@ -31,7 +33,7 @@ html,body{
 /* le bandeau du haut est réduit au minimum : chaque pixel repris dessus est un pixel de
    route visible, l'horizon se trouvant précisément derrière lui */
 /* la marge basse laisse passer le bouton de menu flottant sans qu'il recouvre les chiffres */
-.wrap{ position:relative; z-index:1; max-width:520px; margin:0 auto; padding:0 16px 52px; min-height:100vh; display:flex; flex-direction:column; gap:9px;}
+.wrap{ position:relative; z-index:1; max-width:520px; margin:0 auto; padding:0 16px calc(var(--picker-h) + 16px); min-height:100vh; display:flex; flex-direction:column; gap:9px;}
 
 /* Hors mode débug il n'y a rien à faire défiler : le cockpit tient dans l'écran. On le
    verrouille donc en paysage, où un défilement parasite ferait glisser la route sous les
@@ -118,58 +120,132 @@ html,body{
 #gaugeToggle.off .eye-on{ display:none; }
 #gaugeToggle.off .eye-off{ display:block; }
 
-/* Moteur et paysage sont deux choix distincts : deux boutons côte à côte plutôt qu'un menu
-   unique, pour que ce soit lisible d'un coup d'œil comme deux réglages différents. Chacun
-   ouvre son propre panneau, ancré juste au-dessus de lui. */
-.picker-bar{ position:fixed; z-index:30; left:10px; bottom:10px; display:flex; gap:8px; max-width:calc(100vw - 20px); }
-.picker{ position:relative; display:flex; min-width:0; }
-.picker .float-btn{ position:static; max-width:min(46vw, 230px); }
-.picker .menu-lbl{
-  font-size:12px; letter-spacing:0.3px; text-transform:none; color:var(--text);
+/* Moteur et paysage sont deux choix distincts : deux gros boutons côte à côte, qui disent le
+   choix en cours et ouvrent chacun leur liste en plein écran. La largeur laisse la place de la
+   pédale de gaz, à droite, sur un téléphone étroit. */
+.picker-bar{ position:fixed; z-index:30; left:10px; bottom:10px; display:flex; gap:8px; }
+.picker-btn{
+  display:flex; align-items:center; gap:10px; cursor:pointer; text-align:left; font-family:inherit;
+  height:var(--picker-h); width:min(210px, calc((100vw - 94px) / 2)); padding:0 12px;
+  border-radius:12px; border:1px solid #2a2f37; border-top-color:#454b54;
+  background:linear-gradient(180deg, rgba(34,39,46,0.94), rgba(16,19,23,0.94)); color:var(--text);
+  box-shadow:0 3px 0 #0a0c0f, 0 8px 18px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08);
+}
+.picker-btn:active{ transform:translateY(2px); box-shadow:0 1px 0 #0a0c0f, inset 0 1px 0 rgba(255,255,255,0.08); }
+.picker-btn .txt{ min-width:0; }
+.picker-btn .kicker{ display:block; font-size:10px; font-weight:700; letter-spacing:1.6px; text-transform:uppercase; color:#9aa1a9; }
+.picker-btn .menu-lbl{
+  display:block; margin-top:2px; font-size:16px; font-weight:700;
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
-.picker .float-btn.open{ border-color:var(--amber-dim); color:var(--amber); background:rgba(255,140,60,0.14); }
-.picker .menu-icon{ flex-shrink:0; color:var(--amber); }
+.menu-icon{ flex-shrink:0; }
+.picker-btn .menu-icon{ color:var(--amber); }
+@media (max-width: 480px){ .picker-btn .menu-icon{ display:none; } } /* la place va au nom */
 
-.menu-panel{
-  position:absolute; z-index:31; left:0; bottom:calc(100% + 8px);
-  width:min(88vw, 300px); max-height:min(70vh, 520px); overflow-y:auto;
-  background:linear-gradient(180deg, rgba(26,29,34,0.97), rgba(16,19,23,0.97));
-  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-  border:1px solid #2c3038; border-radius:12px;
-  box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+/* --- SÉLECTEUR PLEIN ÉCRAN ----------------------------------------------------------------
+   Il cache la route le temps du choix. Opaque et sans flou : rien ne bouge derrière les
+   tuiles, et elles se lisent en plein soleil. picker.ts fixe le nombre de colonnes, la hauteur
+   des tuiles et la taille du texte pour que toute la liste tienne à l'écran. */
+.pick-screen{
+  position:fixed; inset:0; z-index:50; display:flex; flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background:
+    radial-gradient(120% 90% at 50% -20%, rgba(255,140,60,0.09) 0%, rgba(0,0,0,0) 60%),
+    linear-gradient(180deg, #0f1216 0%, #07090b 100%);
 }
-/* en-têtes collants : la liste des moteurs est longue, on doit savoir en permanence dans
-   quelle section on se trouve en la faisant défiler */
-.menu-title{
-  position:sticky; top:0; z-index:1;
-  font-size:9px; letter-spacing:2px; text-transform:uppercase; color:var(--muted);
-  padding:9px 14px 7px; background:#141720; border-bottom:1px solid #20242a;
+.pick-bar{
+  flex-shrink:0; display:flex; gap:8px; padding:8px 10px;
+  background:linear-gradient(180deg, #1b1f25, #12151a); border-bottom:1px solid #2c3038;
 }
-.engine-option{
-  display:flex; align-items:center; gap:8px;
-  padding:9px 14px; font-size:14px; font-weight:600; color:var(--text);
-  border-bottom:1px solid #20242a; cursor:pointer; letter-spacing:0.2px;
+.pick-tab, .pick-close{
+  height:56px; display:flex; align-items:center; justify-content:center; gap:10px; cursor:pointer;
+  border-radius:12px; border:1px solid #2a2f37; border-top-color:#3a4048;
+  background:linear-gradient(180deg, #1e2229, #14171b); color:#a9afb7;
+  font-family:inherit; font-size:18px; font-weight:800;
 }
-.engine-option:last-child{ border-bottom:none; }
-.engine-option.selected{ color:var(--amber); background:rgba(255,140,60,0.08); }
-.engine-option:active{ background:rgba(255,140,60,0.14); }
-.engine-option .name{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-/* moteurs créés par l'utilisateur : modifier / supprimer directement depuis la liste,
-   là où on les choisit — c'est le seul endroit où on pense à eux */
-.engine-option .row-act{
-  flex-shrink:0; width:26px; height:26px; border-radius:7px; cursor:pointer;
-  background:#0e1013; border:1px solid #2a2f37; color:var(--muted); font-size:12px; line-height:1;
+.pick-tab{ flex:1; min-width:0; }
+.pick-tab.on{
+  color:var(--amber); border-color:var(--amber);
+  background:linear-gradient(180deg, rgba(255,140,60,0.24), rgba(255,140,60,0.10));
 }
-.engine-option .row-act:active{ color:var(--amber); border-color:var(--amber-dim); }
-/* action en tête de menu : ouvre l'atelier, donc visuellement à part des choix de la liste —
-   et placée avant la vingtaine de moteurs livrés, qu'il faudrait sinon dérouler pour la voir */
-.menu-action{
-  display:block; width:100%; padding:11px 14px; cursor:pointer;
-  background:rgba(255,140,60,0.10); border:none; border-bottom:1px solid #2c3038;
-  color:var(--amber); font-size:13px; font-weight:700; letter-spacing:0.3px; text-align:left;
+.pick-close{ flex:0 0 72px; color:var(--text); }
+.pick-tab:active, .pick-close:active{ transform:translateY(1px); }
+@media (max-height: 480px){ .pick-tab, .pick-close{ height:48px; } }
+
+.pick-grid{
+  flex:1; min-height:0; overflow-y:auto; padding:10px;
+  display:grid; gap:8px; align-content:center;
+  grid-template-columns:repeat(var(--cols, 2), minmax(0, 1fr)); grid-auto-rows:var(--tile-h, 80px);
 }
-.menu-action:active{ background:rgba(255,140,60,0.2); }
+.pick-grid.scrolls{ align-content:start; }
+@media (min-width: 1000px){ .pick-grid{ gap:14px; padding:18px; } }
+
+/* une tuile est une touche en métal : tout son rectangle répond au doigt */
+.pick-tile{
+  position:relative; overflow:hidden; border-radius:14px;
+  border:2px solid #2a2f37; border-top-color:#454b54;
+  background:linear-gradient(180deg, #20252c 0%, #14181c 100%) center 35% / cover;
+  box-shadow:0 3px 0 #050608, inset 0 1px 0 rgba(255,255,255,0.06);
+}
+.pick-tile:active{ transform:translateY(2px); box-shadow:0 1px 0 #050608; border-color:var(--amber-dim); }
+.pick-main{
+  position:absolute; inset:0; width:100%; padding:8px 14px; cursor:pointer;
+  display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:4px;
+  background:none; border:none; text-align:left; font-family:inherit; color:var(--text);
+}
+.pick-main:focus-visible, .pick-tab:focus-visible, .pick-close:focus-visible, .pick-edit:focus-visible{
+  outline:3px solid var(--cyan); outline-offset:-5px; border-radius:12px;
+}
+.pick-name{
+  max-width:100%; font-size:var(--tile-font, 18px); font-weight:800; line-height:1.1; overflow-wrap:break-word;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+}
+/* le choix en cours : cadre ambre et voyant allumé, comme les boutons du tableau de bord */
+.pick-tile.selected{ border-color:var(--amber); box-shadow:0 3px 0 #050608, 0 0 18px rgba(255,140,60,0.35); }
+.pick-tile.selected::after{
+  content:''; position:absolute; top:10px; right:10px; width:12px; height:12px; border-radius:50%;
+  background:var(--amber); box-shadow:0 0 0 3px rgba(0,0,0,0.55), 0 0 12px 3px rgba(255,140,60,0.8); pointer-events:none;
+}
+.pick-tile.engine.selected{ background:linear-gradient(180deg, #4a2f1c 0%, #241a13 100%); }
+.pick-tile.engine.selected .pick-name{ color:#ffa668; }
+
+.pick-spec{ font-size:max(13px, calc(var(--tile-font, 18px) * 0.6)); font-weight:600; color:#a9afb7; white-space:nowrap; }
+.pick-pistons{
+  height:calc(var(--tile-h) * 0.26); width:calc(var(--tile-h) * 0.26 * var(--ratio)); max-width:85%; flex-shrink:0; margin-bottom:4px;
+  fill:#0b0d10; stroke:#8a9199; stroke-width:1.6;
+}
+.pick-tile.selected .pick-pistons{ stroke:var(--amber); }
+/* tuile basse (téléphone) : le nom seul, en grand */
+.pick-grid.compact .pick-pistons, .pick-grid.medium .pick-spec{ display:none; }
+
+.pick-tile.scene .pick-main{
+  justify-content:flex-end; padding:8px 12px;
+  background:linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(4,6,8,0.88) 100%);
+}
+.pick-tile.scene .pick-name{ color:#fff; text-shadow:0 1px 4px #000, 0 0 10px rgba(0,0,0,0.8); }
+
+.pick-tile.action{ border-style:dashed; border-color:var(--amber-dim); background:rgba(255,140,60,0.08); }
+.pick-tile.action .pick-main{ align-items:center; text-align:center; color:var(--amber); gap:8px; }
+.pick-grid.medium .pick-tile.action .pick-main{ flex-direction:row; justify-content:center; padding:6px; }
+.pick-grid.medium .pick-tile.action .pick-name{ font-size:calc(var(--tile-font, 18px) * 0.88); }
+.pick-switch{
+  position:relative; flex-shrink:0; width:56px; height:28px; border-radius:8px;
+  background:#08090b; border:1px solid #2a2f37; box-shadow:inset 0 2px 5px rgba(0,0,0,0.9);
+}
+.pick-switch::after{
+  content:''; position:absolute; top:2px; left:2px; width:24px; height:22px; border-radius:6px;
+  background:linear-gradient(180deg, #d7dde3, #7c838b); transition:left 0.13s ease;
+}
+.pick-tile.on .pick-switch{ background:rgba(255,140,60,0.45); border-color:var(--amber); }
+.pick-tile.on .pick-switch::after{ left:28px; }
+
+/* moteurs de l'utilisateur : une touche « modifier » assez grande pour ne pas la rater */
+.pick-tile.editable .pick-main{ width:calc(100% - 52px); }
+.pick-edit{
+  position:absolute; right:0; top:0; bottom:0; width:52px; cursor:pointer;
+  background:rgba(0,0,0,0.3); border:none; border-left:1px solid #2a2f37; color:#c3c8ce; font-size:24px;
+}
+.pick-tile.editable.selected::after{ display:none; }
 
 /* --- boutons physiques : lunette métal + capuchon + LED --- */
 .phys-btn{

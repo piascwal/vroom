@@ -4,7 +4,8 @@ import { drive } from '../cockpit/drive-state';
 import { ENGINES } from '../engine/profiles';
 import { DEFAULT_GEAR_RATIOS, SHIFT_DOWN_BRAKE_DEFAULT, SHIFT_DOWN_COAST_DEFAULT, SHIFT_UP_FRAC_DEFAULT } from '../engine/gearbox';
 import { setEngineProfile } from '../audio/synth';
-import { closeMenus, engineBtnLabel, powerBtn } from './menus';
+import { engineBtnLabel, powerBtn } from './menus';
+import { closePicker } from './picker';
 import { deleteUserEngine, persistUserEngines, renderEngineList, sanitizeEngine, selectEngine, userEngineKey, userEngines } from '../engine/user-engines';
 import { holdRev } from './controls';
 
@@ -256,7 +257,6 @@ const sdSheetTitle = document.getElementById('sdSheetTitle');
 const sdCloseBtn = document.getElementById('sdCloseBtn');
 const sdSaveBtn = document.getElementById('sdSaveBtn');
 const sdDeleteBtn = document.getElementById('sdDeleteBtn');
-const newEngineBtn = document.getElementById('newEngineBtn');
 
 export const sdPowerBtn = document.getElementById('sdPowerBtn');
 export const sdPowerLbl = document.getElementById('sdPowerLbl');
@@ -288,7 +288,7 @@ export function openWorkshop(sourceKey, editKey){
   workshopOpen = true;
   soundDesignSheet.classList.remove('hide');
   document.body.classList.add('sd-open');
-  closeMenus();
+  closePicker();
 }
 
 export function hideWorkshop(){
@@ -371,12 +371,7 @@ export function initWorkshop(){
     }
   });
 
-  newEngineBtn.addEventListener('click', e => {
-    e.stopPropagation();
-    openWorkshop(drive.currentEngineKey !== 'custom' ? drive.currentEngineKey : 'v8', null);
-  });
   sdCloseBtn.addEventListener('click', quitWorkshop);
-  soundDesignSheet.addEventListener('click', e => e.stopPropagation()); // ne referme pas les menus
   window.addEventListener('keydown', e => { if(e.key === 'Escape' && workshopOpen) quitWorkshop(); });
 
   // enregistrer, puis sortir : c'est la fin normale d'une séance d'atelier

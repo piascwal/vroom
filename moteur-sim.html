@@ -24,28 +24,29 @@
 </button>
 
 <div class="picker-bar">
-  <div class="picker">
-    <button class="float-btn menu-btn" id="engineBtn" type="button" title="Choix du moteur">
-      <svg class="menu-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15a8 8 0 1 1 16 0"></path><path d="M12 15 16 10"></path><circle cx="12" cy="15" r="1.3" fill="currentColor" stroke="none"></circle></svg>
-      <span class="menu-lbl" id="engineBtnLabel">Moteur Brut</span>
-    </button>
-    <div class="menu-panel" id="enginePanel" hidden>
-      <div class="menu-title">Moteur</div>
-      <button class="menu-action" id="newEngineBtn" type="button">+ Nouveau moteur</button>
-      <div id="engineDropdown"></div>
-    </div>
-  </div>
-  <div class="picker">
-    <button class="float-btn menu-btn" id="sceneBtn" type="button" title="Choix du paysage">
-      <svg class="menu-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18 9 8 13 14 16 10 21 18Z"></path></svg>
-      <span class="menu-lbl" id="sceneBtnLabel">Nuit</span>
-    </button>
-    <div class="menu-panel" id="scenePanel" hidden>
-      <div class="menu-title">Paysage</div>
-      <div id="sceneDropdown"></div>
-    </div>
-  </div>
+  <button class="picker-btn" id="engineBtn" type="button" title="Choix du moteur">
+    <svg class="menu-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15a8 8 0 1 1 16 0"></path><path d="M12 15 16 10"></path><circle cx="12" cy="15" r="1.3" fill="currentColor" stroke="none"></circle></svg>
+    <span class="txt"><span class="kicker">Moteur</span><span class="menu-lbl" id="engineBtnLabel">Moteur Brut</span></span>
+  </button>
+  <button class="picker-btn" id="sceneBtn" type="button" title="Choix du paysage">
+    <svg class="menu-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18 9 8 13 14 16 10 21 18Z"></path></svg>
+    <span class="txt"><span class="kicker">Paysage</span><span class="menu-lbl" id="sceneBtnLabel">Nuit</span></span>
+  </button>
 </div>
+
+<!-- Sélecteur plein écran : il cache la route le temps de choisir (src/ui/picker.ts) -->
+<div class="pick-screen" id="pickScreen" role="dialog" aria-modal="true" aria-label="Choix du moteur et du paysage" hidden>
+  <div class="pick-bar">
+    <button class="pick-tab" id="pickEngineTab" type="button"><svg class="menu-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15a8 8 0 1 1 16 0"></path><path d="M12 15 16 10"></path><circle cx="12" cy="15" r="1.3" fill="currentColor" stroke="none"></circle></svg>Moteurs</button>
+    <button class="pick-tab" id="pickSceneTab" type="button"><svg class="menu-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18 9 8 13 14 16 10 21 18Z"></path></svg>Paysages</button>
+    <button class="pick-close" id="pickClose" type="button" aria-label="Fermer et revenir à la route">
+      <svg class="menu-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"></path></svg>
+    </button>
+  </div>
+  <div class="pick-grid" id="engineDropdown"></div>
+  <div class="pick-grid" id="sceneDropdown" hidden></div>
+</div>
+
 <div class="disclaimer-overlay" id="disclaimerOverlay">
   <div class="disclaimer-box">
     <div class="disclaimer-title">⚠️ Avant de commencer</div>
