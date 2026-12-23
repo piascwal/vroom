@@ -34,8 +34,11 @@ export interface SceneSpec {
   plantsOf(chunk: number): PlantSpot[];
   /** Texture commune aux feuillages, lue par `look.leaf`. */
   leafTexture(): HTMLCanvasElement;
-  /** Objets pleins ; `uKind` vaut leur rang dans le shader. */
-  solids: { mesh: Float32Array; range: number; shadow?: boolean; spotsOf(chunk: number): SolidSpot[] }[];
+  /**
+   * Objets pleins ; `uKind` vaut leur rang dans le shader. `behind` : encore dessinés à cette distance derrière la voiture ;
+   * `thin` : fils, jamais plus fins que ce nombre de pixels de part et d'autre de leur axe.
+   */
+  solids: { mesh: Float32Array; range: number; shadow?: boolean; behind?: number; thin?: number; spotsOf(chunk: number): SolidSpot[] }[];
   /** Herbes du premier plan : une même touffe répétée, qui s'efface à `range` mètres. */
   grass?: { geometry: Float32Array; range: number; spotsOf(chunk: number): PlantSpot[] };
   /** Catadioptres et lampes. */
@@ -380,7 +383,7 @@ export class RoadScene {
       const data: number[] = [];
       for (const c of visible) for (const p of c.solids[k]) {
         const z = zOf(c) + p.s;
-        if (z > (o.shadow ? -20 : 0) && z < o.range) data.push(p.lat, p.y, z, p.size, p.yaw, 0);
+        if (z > -(o.behind ?? (o.shadow ? 20 : 0)) && z < o.range) data.push(p.lat, p.y, z, p.size, p.yaw, 0);
       }
       const { vao, instances } = this.solids[k];
       gl.bindVertexArray(vao);
@@ -437,7 +440,7 @@ export class RoadScene {
       }
     }
     const solid = use(this.solid);
-    drawSolids(() => true, k => gl.uniform1f(solid.u('uKind'), k));
+    drawSolids(() => true, k => { gl.uniform1f(solid.u('uKind'), k); gl.uniform1f(solid.u('uThin'), spec.solids[k].thin ?? 0); });
     // sol
     const ground = use(this.ground);
     texture(4, this.heights); gl.uniform1i(ground.u('uHeights'), 4);

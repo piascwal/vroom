@@ -104,6 +104,7 @@ export const SCENES = {
     },
   },
   desert: {
+    world3d: true,      // rendue en WebGL (gl/scenes/desert.ts) ; tout ce qui suit est le repli en 2D
     name: 'Désert', horizon: 0.40,
     sky: ['#2659a6', '#5f9bd2', '#b9d3e4', '#efe4cc'], ground: '#d3aa70',
     road: ['#6a645b', '#3b3731'], edge: 'rgba(246,244,236,0.9)', dash: 'rgba(238,190,64,0.92)',
