@@ -23,7 +23,7 @@ export function createScene(): SceneSpec {
     leafTexture: kelpTexture,
     solids: KINDS.map(kind => {
       const move = MOVES[kind];
-      return { mesh: MESHES[kind](), range: move ? 170 : 200, behind: SWIM[kind] ?? 0, shadow: !move, swim: move && [SWIM[kind]!, ...move], spotsOf: (chunk: number) => thingsOf(chunk).filter(t => t.kind === kind) };
+      return { mesh: MESHES[kind](), range: move ? 170 : kind === 'rock' ? 200 : 150, behind: SWIM[kind] ?? 0, shadow: !move, swim: move && [SWIM[kind]!, ...move], spotsOf: (chunk: number) => thingsOf(chunk).filter(t => t.kind === kind) };
     }),
     grass: { geometry: tuftGeometry(), range: 46, spotsOf: grassOf },
     shadow: { half: 46, depth: 90 },
