@@ -217,6 +217,7 @@ export const SCENES = {
   // bois, rocher) : c'est le vocabulaire du jeu de blocs, pas les personnages d'un jeu en
   // particulier.
   pixel: {
+    world3d: true,      // rendue en WebGL (gl/scenes/pixel.ts) ; `pixelate` y vaut pour les véhicules, le reste est le repli en 2D
     name: 'Pixel World', sky: ['#4d9bec', '#a9d6fb'], ground: '#5aa54a',
     road: ['#9a9a9a', '#6f6f6f'], edge: 'rgba(196,196,196,0.9)', dash: 'rgba(232,232,232,0.95)',
     // pas de traînées de vitesse : des traits d'un pixel, une fois pixellisés, ne font que
