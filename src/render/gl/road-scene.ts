@@ -55,6 +55,10 @@ export interface SceneSpec {
    */
   shadow: { half: number; depth: number; rise?: number; ahead?: number };
   particles: { count: number; tint: [number, number, number]; fall: number };
+  /** Pluie battante : nombre de gouttes autour de la voiture. */
+  rain?: { count: number; tint: [number, number, number] };
+  /** Vent : écart de la cime des arbres, en fraction de leur hauteur. */
+  wind?: number;
 }
 
 const WRAP = 3072;                                // les motifs répétés le long de la route divisent tous cette longueur
@@ -78,6 +82,8 @@ export interface View {
   heading: number;         // cap, en radians
   travelled: number;       // mètres
   time: number;            // secondes
+  /** Éclair en cours : force 0..1, écart latéral (tangente de l'angle), numéro qui fixe son tracé. */
+  flash?: [number, number, number];
 }
 
 const PLANT_LAYOUT: [number, number][] = [[0, 3], [1, 3], [2, 2], [3, 1]];
@@ -111,7 +117,8 @@ export class RoadScene {
   private readonly grassBuffer: WebGLBuffer | null; private readonly grassCount: number;
   private readonly particleVao: WebGLVertexArrayObject;
   private readonly chunks = new Map<number, Chunk>();
-  private lastTime = 0;
+  private readonly rain: Program | null; private readonly rainVao: WebGLVertexArrayObject;
+  private lastTime = 0; private lastTravelled = 0; private speed = 0;
   private settled: number | null = null;            // cap auquel le paysage est revenu (voir `follow`)
 
   constructor(gl: GL, private readonly spec: SceneSpec) {
@@ -176,6 +183,13 @@ export class RoadScene {
     this.particleVao = gl.createVertexArray()!;
     gl.bindVertexArray(this.particleVao);
     bindFloats(gl, staticBuffer(gl, new Float32Array(spec.particles.count * 4).map((_, i) => hash2(i, 5, 7))), [[0, 4]]);
+
+    this.rain = spec.rain ? makeProgram(gl, S.RAIN_VS, S.RAIN_FS) : null;
+    this.rainVao = gl.createVertexArray()!;
+    if (spec.rain) {
+      gl.bindVertexArray(this.rainVao);
+      bindFloats(gl, staticBuffer(gl, new Float32Array(spec.rain.count * 4).map((_, i) => hash2(i, 9, 7))), [[0, 4]], 1);
+    }
 
     // --- carte d'ombres
     this.shadowTex = gl.createTexture()!;
@@ -353,6 +367,8 @@ export class RoadScene {
   render(view: View, pixelWidth: number, pixelHeight: number): void {
     const gl = this.gl;
     const dt = Math.max(0, Math.min(0.1, view.time - this.lastTime)); this.lastTime = view.time;
+    if (dt > 0) this.speed += (Math.max(0, Math.min(90, (view.travelled - this.lastTravelled) / dt)) - this.speed) * Math.min(1, dt * 4);
+    this.lastTravelled = view.travelled;
     if (this.panoReady) this.panoFade = Math.min(1, this.panoFade + dt / 0.8);
 
     const { spec } = this;
@@ -378,6 +394,7 @@ export class RoadScene {
       gl.uniform1fv(p.u('uHalves'), halves);
       gl.uniform1i(p.u('uPano'), 5); gl.uniform2f(p.u('uPanoState'), this.panoFade, spec.panorama?.height ?? 0);
       gl.uniform1f(p.u('uHeading'), heading); gl.uniform1f(p.u('uTime'), view.time % 3600); gl.uniform1f(p.u('uPixel'), pixel);
+      gl.uniform3fv(p.u('uFlash'), view.flash ?? [0, 0, 0]); gl.uniform1f(p.u('uWind'), spec.wind ?? 0);
       return p;
     };
     const pixel = view.width / pixelWidth;
@@ -529,6 +546,12 @@ export class RoadScene {
     gl.uniform1f(particle.u('uFall'), spec.particles.fall); gl.uniform3fv(particle.u('uTint'), spec.particles.tint);
     gl.bindVertexArray(this.particleVao);
     gl.drawArrays(gl.POINTS, 0, spec.particles.count);
+    if (this.rain && spec.rain) {
+      const rain = use(this.rain);
+      gl.uniform1f(rain.u('uSpeed'), this.speed); gl.uniform3fv(rain.u('uTint'), spec.rain.tint);
+      gl.bindVertexArray(this.rainVao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, spec.rain.count);
+    }
     // éblouissement : il s'ajoute à l'image sans jamais dépasser le blanc
     if (this.glare) {
       gl.disable(gl.DEPTH_TEST);
