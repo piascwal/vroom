@@ -14,6 +14,7 @@ const SCENES_3D: Record<string, () => Promise<{ createScene(): SceneSpec }>> = {
   nuit: () => import('./gl/scenes/night'),
   ville: () => import('./gl/scenes/city'),
   espace: () => import('./gl/scenes/space'),
+  ocean: () => import('./gl/scenes/ocean'),
   orage: () => import('./gl/scenes/storm'),
   pixel: () => import('./gl/scenes/pixel'),
   sunset: () => import('./gl/scenes/sunset'),

@@ -41,9 +41,9 @@ export interface SceneSpec {
   leafTexture?(): HTMLCanvasElement;
   /**
    * Objets pleins ; `uKind` vaut leur rang dans le shader. `behind` : encore dessinés à cette distance derrière la voiture ;
-   * `spin` : tournent sur eux-mêmes, au plus à cette vitesse (rad/s) ; `thin` : fils, jamais plus fins que ce nombre de pixels de part et d'autre de leur axe.
+   * `spin` : tournent sur eux-mêmes, au plus à cette vitesse (rad/s) ; `swim` : nagent en rond (voir `uSwim` dans shaders.ts) ; `thin` : fils, jamais plus fins que ce nombre de pixels de part et d'autre de leur axe.
    */
-  solids: { mesh: Float32Array; range: number; shadow?: boolean; behind?: number; thin?: number; spin?: number; spotsOf(chunk: number): SolidSpot[] }[];
+  solids: { mesh: Float32Array; range: number; shadow?: boolean; behind?: number; thin?: number; spin?: number; swim?: [radius: number, turn: number, wag: number, flap: number]; spotsOf(chunk: number): SolidSpot[] }[];
   /** Herbes du premier plan : une même touffe répétée, qui s'efface à `range` mètres. */
   grass?: { geometry: Float32Array; range: number; spotsOf(chunk: number): PlantSpot[] };
   /** Catadioptres et lampes. */
@@ -488,8 +488,8 @@ export class RoadScene {
       }
     }
     const solid = use(this.solid);
-    drawSolids(() => true, k => { gl.uniform1f(solid.u('uKind'), k); gl.uniform1f(solid.u('uThin'), spec.solids[k].thin ?? 0); gl.uniform1f(solid.u('uSpin'), spec.solids[k].spin ?? 0); });
-    if (spec.terrain) { gl.uniform1f(solid.u('uKind'), -1); gl.uniform1f(solid.u('uThin'), 0); gl.uniform1f(solid.u('uSpin'), 0); drawTerrain(WRAP); }
+    drawSolids(() => true, k => { gl.uniform1f(solid.u('uKind'), k); gl.uniform1f(solid.u('uThin'), spec.solids[k].thin ?? 0); gl.uniform1f(solid.u('uSpin'), spec.solids[k].spin ?? 0); gl.uniform4fv(solid.u('uSwim'), spec.solids[k].swim ?? [0, 0, 0, 0]); });
+    if (spec.terrain) { gl.uniform1f(solid.u('uKind'), -1); gl.uniform1f(solid.u('uThin'), 0); gl.uniform1f(solid.u('uSpin'), 0); gl.uniform4f(solid.u('uSwim'), 0, 0, 0, 0); drawTerrain(WRAP); }
     // sol
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     if (this.ground) {

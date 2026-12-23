@@ -152,6 +152,11 @@ export function drawVision(speedKmh, throttle, running, dt, kick, curve){
     if(drawn){
       if(running) drawTraffic(sc, { half: roadHalfAt, center: roadCenterAt, row: rowY });
       if(running && sc.pixelate) pixelateCanvas(sc, W, H);
+      if(sc.trafficTint){                       // les véhicules prennent la couleur de l'eau
+        visctx.globalCompositeOperation = 'source-atop';
+        visctx.fillStyle = sc.trafficTint; visctx.fillRect(0, 0, W, H);
+        visctx.globalCompositeOperation = 'source-over';
+      }
       return;
     }
   } else leaveWorld3d();

@@ -266,12 +266,24 @@ layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNormal;
 layout(location=4) in vec4 iPlace; layout(location=5) in vec2 iTurn;
 uniform float uThin;                                  // fils : demi-épaisseur minimale, en pixels CSS
 uniform float uSpin;                                  // rotation sur soi-même (rad/s), propre à chaque objet selon son numéro
+uniform vec4 uSwim;                                   // nage : rayon du cercle (m), vitesse (rad/s), ondulation du corps, battement des ailes (< 0 : pulsation)
 out vec3 vPos; out vec3 vNormal; out vec3 vLocal; flat out float vTag;     // vTag : numéro libre de l'objet ; vLocal : position dans l'objet, avant rotation
 void main() {
-  float turn = iTurn.x + uTime * uSpin * (fract(iTurn.y * 0.381966) * 2.0 - 1.0), c = cos(turn), s = sin(turn);
-  vec3 q = vec3(aPos.x * c + aPos.z * s, aPos.y, aPos.z * c - aPos.x * s);
+  float turn = iTurn.x + uTime * uSpin * (fract(iTurn.y * 0.381966) * 2.0 - 1.0);
+  vec3 a = aPos, foot = iPlace.xyz;
+  if (uSwim.y > 0.0) {
+    // les objets de même numéro tournent ensemble : c'est ce qui tient un banc de poissons
+    float way = mod(iTurn.y, 2.0) < 0.5 ? 1.0 : -1.0, at = uTime * uSwim.y * way + iTurn.y * 2.4, beat = foot.x * 1.7 + foot.y * 3.1;
+    foot += uSwim.x * vec3(sin(at), 0.10 * sin(at * 2.0 + 1.0), cos(at));
+    turn += at + way * 1.5707963;
+    a.x += uSwim.z * sin(uTime * 9.0 + beat + a.z * 5.0) * (0.55 - a.z);
+    if (uSwim.w > 0.0) a.y += uSwim.w * abs(a.x) * sin(uTime * 1.5 + beat - abs(a.x) * 0.8);
+    else a.xz *= 1.0 - uSwim.w * sin(uTime * 2.2 + beat + a.y * 2.0);
+  }
+  float c = cos(turn), s = sin(turn);
+  vec3 q = vec3(a.x * c + a.z * s, a.y, a.z * c - a.x * s);
   vNormal = vec3(aNormal.x * c + aNormal.z * s, aNormal.y, aNormal.z * c - aNormal.x * s);
-  vPos = iPlace.xyz + q * iPlace.w;
+  vPos = foot + q * iPlace.w;
   // la normale d'un fil est son travers : il garde ainsi une épaisseur visible, sans pointillés
   if (uThin > 0.0) vPos += vNormal * max(0.013, uThin * vPos.z / uCam.x);
   vLocal = aPos; vTag = iTurn.y;

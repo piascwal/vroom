@@ -211,6 +211,17 @@ export const SCENES = {
     foliage: ['#1a3550', '#12283c'], propDark: '#3fd0ff', propStone: '#25415c',
     pano(g, span, h){ panoSpace(g, span, h, { seed: 9 }); },
   },
+  ocean: {
+    world3d: true,      // rendue en WebGL (gl/scenes/ocean.ts) ; hormis `trafficTint`, tout ce qui suit est le repli en 2D
+    name: 'Sous l\'eau', horizon: 0.38,
+    sky: ['#3fb6c4', '#1c8aa3', '#0f6683', '#0b4c68'], ground: '#5c7f74',
+    road: ['#1f4a5c', '#15303f'], edge: 'rgba(214,236,232,0.70)', dash: 'rgba(220,240,236,0.72)',
+    glow: '170,235,240', glowStrength: 0.2, particle: 'snow', particleRGB: [190, 230, 232],
+    haze: null, decor: null, sun: null, carLight: 0.4, trafficTint: 'rgba(14,92,120,0.42)',
+    props: ['rock', 'shrub', 'shrub'], nearSparse: 0.6, propsFar: ['shrub'], farSparse: 0.7,
+    foliage: ['#2f7a62', '#1f5a52'], propDark: '#1c4350', propStone: '#4f7f86', trunk: '#2a4a40',
+    fog: { color: '#11607c', start: 6, end: 150, max: 0.92 },
+  },
   // Seule scène qui ne cherche pas le réalisme : tout y est cubique, aux couleurs franches,
   // et l'image entière est ramenée à une grille de gros pixels avant d'être affichée. Les
   // éléments sont volontairement génériques (arbre cubique, cactus, torche, barrière de
